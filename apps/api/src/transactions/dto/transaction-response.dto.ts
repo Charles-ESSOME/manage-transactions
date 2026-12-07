@@ -1,0 +1,47 @@
+import { TransactionStatus, TransactionType, Currency } from '../transaction.enums';
+import { Transaction } from '../entities/transaction.entity';
+import { TransactionStatusHistory } from '../entities/transaction-status-history.entity';
+
+export class TransactionHistoryResponseDto {
+  id!: string;
+  fromStatus!: TransactionStatus | null;
+  toStatus!: TransactionStatus;
+  reason!: string | null;
+  createdAt!: string;
+
+  static fromEntity(history: TransactionStatusHistory): TransactionHistoryResponseDto {
+    return Object.assign(new TransactionHistoryResponseDto(), {
+      id: String(history.id), fromStatus: history.from_status, toStatus: history.to_status,
+      reason: history.reason, createdAt: history.created_at.toISOString(),
+    });
+  }
+}
+
+export class TransactionResponseDto {
+  id!: string;
+  reference!: string;
+  type!: TransactionType;
+  amount!: string;
+  currency!: Currency;
+  counterparty!: string;
+  description!: string | null;
+  status!: TransactionStatus;
+  rejectionReason!: string | null;
+  createdAt!: string;
+  updatedAt!: string;
+  decidedAt!: string | null;
+  history?: TransactionHistoryResponseDto[];
+
+  static fromEntity(entity: Transaction, includeHistory = false): TransactionResponseDto {
+    const result = Object.assign(new TransactionResponseDto(), {
+      id: entity.id, reference: entity.reference, type: entity.type, amount: entity.amount,
+      currency: entity.currency.trim(), counterparty: entity.counterparty,
+      description: entity.description, status: entity.status,
+      rejectionReason: entity.rejection_reason,
+      createdAt: entity.created_at.toISOString(), updatedAt: entity.updated_at.toISOString(),
+      decidedAt: entity.decided_at?.toISOString() ?? null,
+    });
+    if (includeHistory) result.history = (entity.history ?? []).map(TransactionHistoryResponseDto.fromEntity);
+    return result;
+  }
+}
