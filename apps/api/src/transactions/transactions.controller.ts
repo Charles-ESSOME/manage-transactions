@@ -5,6 +5,8 @@ import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { ListTransactionsDto } from './dto/list-transactions.dto';
 import { TransactionResponseDto } from './dto/transaction-response.dto';
 import { TransactionsService } from './transactions.service';
+import { RejectTransactionDto } from './dto/reject-transaction.dto';
+import { TransactionStatus } from './transaction.enums';
 
 @ApiTags('transactions')
 @Controller('transactions')
@@ -37,5 +39,24 @@ export class TransactionsController {
   @ApiOkResponse({ type: TransactionResponseDto })
   async findOne(@Param('id', new ParseUUIDPipe()) id: string): Promise<TransactionResponseDto> {
     return TransactionResponseDto.fromEntity(await this.service.findOne(id), true);
+  }
+
+  @Post(':id/approve')
+  @ApiOkResponse({ type: TransactionResponseDto })
+  async approve(@Param('id', new ParseUUIDPipe()) id: string): Promise<TransactionResponseDto> {
+    return TransactionResponseDto.fromEntity(
+      await this.service.decide(id, TransactionStatus.APPROVED), true,
+    );
+  }
+
+  @Post(':id/reject')
+  @ApiOkResponse({ type: TransactionResponseDto })
+  async reject(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: RejectTransactionDto,
+  ): Promise<TransactionResponseDto> {
+    return TransactionResponseDto.fromEntity(
+      await this.service.decide(id, TransactionStatus.REJECTED, dto.reason), true,
+    );
   }
 }

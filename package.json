@@ -7,7 +7,11 @@
     "doc": "docs"
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "dev": "concurrently -n api,web -c blue,green \"npm run start:dev --workspace apps/api\" \"npm run dev --workspace apps/web\"",
+    "build": "npm run build --workspace apps/api && npm run build --workspace apps/web",
+    "typecheck": "npx tsc --noEmit -p apps/api/tsconfig.json && npm run typecheck --workspace apps/web",
+    "test": "npm --workspace apps/api run test",
+    "test:e2e": "npm --workspace apps/api run test:e2e",
     "migration:run": "npm --workspace apps/api run migration:run",
     "migration:revert": "npm --workspace apps/api run migration:revert",
     "seed": "npm --workspace apps/api run seed"
@@ -27,5 +31,8 @@
     "@nestjs/common": "11.2.12",
     "@nestjs/core": "11.2.12",
     "@nestjs/platform-express": "11.2.12"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.1"
   }
 }

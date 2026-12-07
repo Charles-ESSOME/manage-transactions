@@ -14,7 +14,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
     let status = HttpStatus.INTERNAL_SERVER_ERROR;
     let code = 'INTERNAL_ERROR';
     let message = 'An unexpected error occurred';
-    let details: Array<{ field: string; message: string }> | null = null;
+    let details: Array<{ field: string; message: string }> | Record<string, unknown> | null = null;
 
     if (exception instanceof HttpException) {
       status = exception.getStatus();
@@ -35,6 +35,15 @@ export class HttpExceptionFilter implements ExceptionFilter {
       } else if (status === HttpStatus.NOT_FOUND) {
         code = 'NOT_FOUND';
         message = 'Resource not found';
+      } else if (status === HttpStatus.CONFLICT) {
+        const objectPayload = typeof payload === 'object' && payload !== null
+          ? payload as Record<string, unknown>
+          : {};
+        code = typeof objectPayload.code === 'string' ? objectPayload.code : 'CONFLICT';
+        message = typeof objectPayload.message === 'string' ? objectPayload.message : 'Resource conflict';
+        details = typeof objectPayload.details === 'object' && objectPayload.details !== null
+          ? objectPayload.details as Record<string, unknown>
+          : null;
       } else {
         message = typeof payload === 'object' && payload !== null && 'message' in payload
           ? String((payload as { message: unknown }).message)
