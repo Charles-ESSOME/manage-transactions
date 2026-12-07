@@ -1,0 +1,29 @@
+# Dependencies
+node_modules/
+
+# Build output and test coverage
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs and local caches
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+lerna-debug.log*
+.eslintcache
+.vite/
+.cache/
+
+# Editor and operating system files
+.DS_Store
+Thumbs.db
+.idea/
+*.swp
