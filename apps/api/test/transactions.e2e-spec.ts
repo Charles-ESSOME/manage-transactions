@@ -15,6 +15,7 @@ type TransactionBody = {
   decidedAt: string | null;
   history: Array<{ toStatus: string; reason: string | null }>;
 };
+type CreatedTransactionBody = { id: string };
 
 describe('Transaction decisions (e2e)', () => {
   let app: INestApplication;
@@ -116,6 +117,73 @@ describe('Transaction decisions (e2e)', () => {
       .send({ type: 'DEPOSIT', amount: '1', currency: 'XAF', counterparty: 'Test', status: 'APPROVED' })
       .expect(400);
     expect(response.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
+  it('returns the existing transaction for a repeated key and identical content', async () => {
+    const payload = { type: 'DEPOSIT', amount: '125.5', currency: 'XAF', counterparty: 'Test partner', description: 'Invoice' };
+    const first = await request(app.getHttpServer())
+      .post('/api/v1/transactions').set('Idempotency-Key', 'same-request-key').send(payload).expect(201);
+    const second = await request(app.getHttpServer())
+      .post('/api/v1/transactions').set('Idempotency-Key', 'same-request-key')
+      .send({ ...payload, amount: '125.50' }).expect(200);
+    const firstBody = first.body as CreatedTransactionBody;
+    const secondBody = second.body as CreatedTransactionBody;
+
+    expect(secondBody.id).toBe(firstBody.id);
+    expect(first.headers.location).toBe(`/api/v1/transactions/${firstBody.id}`);
+    expect(second.headers.location).toBeUndefined();
+    expect(await database.getRepository(Transaction).count()).toBe(1);
+    expect(await database.getRepository(TransactionStatusHistory).count()).toBe(1);
+  });
+
+  it('rejects reusing a key with different transaction content', async () => {
+    const payload = { type: 'DEPOSIT', amount: '125.50', currency: 'XAF', counterparty: 'Test partner' };
+    await request(app.getHttpServer())
+      .post('/api/v1/transactions').set('Idempotency-Key', 'changed-request-key').send(payload).expect(201);
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/transactions').set('Idempotency-Key', 'changed-request-key')
+      .send({ ...payload, amount: '126.50' }).expect(422);
+
+    expect(response.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
+    expect(response.body.error.message).toContain('déjà été utilisée');
+    expect(response.body.error.message).not.toContain('duplicate key');
+    expect(await database.getRepository(Transaction).count()).toBe(1);
+    expect(await database.getRepository(TransactionStatusHistory).count()).toBe(1);
+  });
+
+  it('creates one row for two simultaneous requests with the same key', async () => {
+    const payload = { type: 'TRANSFER', amount: '45', currency: 'EUR', counterparty: 'Concurrent partner' };
+    const outcomes = await Promise.all([
+      request(app.getHttpServer()).post('/api/v1/transactions').set('Idempotency-Key', 'concurrent-request-key').send(payload),
+      request(app.getHttpServer()).post('/api/v1/transactions').set('Idempotency-Key', 'concurrent-request-key').send(payload),
+    ]);
+
+    expect(outcomes.map((outcome) => outcome.status).sort()).toEqual([200, 201]);
+    const firstBody = outcomes[0]?.body as CreatedTransactionBody | undefined;
+    const secondBody = outcomes[1]?.body as CreatedTransactionBody | undefined;
+    expect(firstBody?.id).toBe(secondBody?.id);
+    expect(await database.getRepository(Transaction).count()).toBe(1);
+    expect(await database.getRepository(TransactionStatusHistory).count()).toBe(1);
+  });
+
+  it('creates separate transactions when no idempotency key is supplied', async () => {
+    const payload = { type: 'WITHDRAWAL', amount: '25', currency: 'XOF', counterparty: 'No key partner' };
+    const first = await request(app.getHttpServer()).post('/api/v1/transactions').send(payload).expect(201);
+    const second = await request(app.getHttpServer()).post('/api/v1/transactions').send(payload).expect(201);
+
+    const firstBody = first.body as CreatedTransactionBody;
+    const secondBody = second.body as CreatedTransactionBody;
+    expect(firstBody.id).not.toBe(secondBody.id);
+    expect(await database.getRepository(Transaction).count()).toBe(2);
+    expect(await database.getRepository(TransactionStatusHistory).count()).toBe(2);
+  });
+
+  it('validates the optional idempotency key length', async () => {
+    const payload = { type: 'DEPOSIT', amount: '10', currency: 'XAF', counterparty: 'Test partner' };
+    const response = await request(app.getHttpServer())
+      .post('/api/v1/transactions').set('Idempotency-Key', 'k'.repeat(129)).send(payload).expect(400);
+    expect(response.body.error.code).toBe('VALIDATION_ERROR');
+    expect(await database.getRepository(Transaction).count()).toBe(0);
   });
 
   it('allows exactly one of two simultaneous approvals', async () => {

@@ -1,7 +1,6 @@
 import 'reflect-metadata';
 import { DataSource } from 'typeorm';
 import dataSource from './data-source';
-import { Transaction } from '../transactions/entities/transaction.entity';
 import { TransactionStatusHistory } from '../transactions/entities/transaction-status-history.entity';
 import { Currency, TransactionStatus, TransactionType } from '../transactions/transaction.enums';
 

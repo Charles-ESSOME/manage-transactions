@@ -1,86 +1,146 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useForm } from 'react-hook-form';
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import type { SubmitHandler } from 'react-hook-form';
+import { Link, useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/http/api-error';
 import {
-  createTransactionSchema, currencies, transactionTypes,
+  createTransactionSchema,
+  currencies,
+  transactionTypes,
   type CreateTransactionInput,
-} from '../api/transactions.api';
+} from '../schemas/transaction.schemas';
 import { useCreateTransaction } from '../hooks/transactions.hooks';
+import { SelectField } from '../../../shared/ui/select-field';
+
+type TransactionField = keyof CreateTransactionInput;
+const transactionFields = new Set<TransactionField>(['type', 'amount', 'currency', 'counterparty', 'description']);
+const typeOptions = transactionTypes.map((type) => ({
+  value: type,
+  label: type === 'DEPOSIT' ? 'Dépôt' : type === 'WITHDRAWAL' ? 'Retrait' : 'Transfert',
+}));
+const currencyOptions = currencies.map((currency) => ({ value: currency, label: currency }));
 
 export function CreateTransactionPage() {
   const mutation = useCreateTransaction();
+  const navigate = useNavigate();
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const [globalError, setGlobalError] = useState('');
   const form = useForm<CreateTransactionInput>({
     resolver: zodResolver(createTransactionSchema),
     defaultValues: { type: 'DEPOSIT', amount: '', currency: 'XAF', counterparty: '', description: '' },
     mode: 'onBlur',
   });
 
-  function submit(values: CreateTransactionInput): void {
-    mutation.mutate(values, {
+  const submit: SubmitHandler<CreateTransactionInput> = (values) => {
+    setGlobalError('');
+    mutation.mutate({ input: values, idempotencyKey }, {
+      onSuccess: (transaction) => {
+        setIdempotencyKey(crypto.randomUUID());
+        void navigate(`/transactions/success/${transaction.id}`, {
+          state: { draft: { amount: values.amount, currency: values.currency, type: values.type, counterparty: values.counterparty } },
+        });
+      },
       onError: (error: unknown) => {
-        if (error instanceof ApiError && error.status === 400) {
-          for (const detail of error.validationDetails()) {
-            if (detail.field === 'type' || detail.field === 'amount' || detail.field === 'currency' || detail.field === 'counterparty' || detail.field === 'description') {
-              form.setError(detail.field, { type: 'server', message: detail.message });
+        if (error instanceof ApiError && error.status === 400 && error.code === 'VALIDATION_ERROR') {
+          const details = error.validationDetails();
+          let mappedCount = 0;
+          for (const detail of details) {
+            if (transactionFields.has(detail.field as TransactionField)) {
+              form.setError(detail.field as TransactionField, { type: 'server', message: detail.message });
+              mappedCount += 1;
             }
           }
+          if (mappedCount > 0) return;
         }
+        setGlobalError(error instanceof Error ? error.message : 'La création a échoué. Réessayez.');
       },
     });
-  }
+  };
+
+  const { errors } = form.formState;
 
   return (
     <div className="page-stack page-stack--narrow">
-      <Link className="back-link" to="/transactions"><span aria-hidden="true">←</span> Retour au registre</Link>
-      <div className="page-heading page-heading--compact">
-        <div><div className="eyebrow">NOUVELLE OPÉRATION</div><h1>Créer une transaction</h1><p>Renseignez les informations de l’opération à enregistrer.</p></div>
-      </div>
+      <Link className="back-link" to="/transactions"><span aria-hidden="true">←</span> Retour aux transactions</Link>
+      <header className="page-heading page-heading--compact">
+        <div>
+          <div className="eyebrow">NOUVELLE OPÉRATION</div>
+          <h1>Créer une transaction</h1>
+          <p>Ajoutez un mouvement au registre de votre compte.</p>
+        </div>
+      </header>
 
       <form className="panel form-panel" onSubmit={form.handleSubmit(submit)} noValidate>
-        <div className="form-section-heading"><span className="step-number">01</span><div><h2>Détails de la transaction</h2><p>Les champs marqués d’un astérisque sont obligatoires.</p></div></div>
+        <div className="form-section-heading">
+          <span className="step-number">01</span>
+          <div><h2>Détails de la transaction</h2><p>Complétez les informations de l’opération.</p></div>
+        </div>
+
         <div className="form-grid">
           <div className="field">
-            <label htmlFor="type">Type d’opération <span aria-hidden="true">*</span></label>
-            <select id="type" {...form.register('type')} aria-invalid={Boolean(form.formState.errors.type)} aria-describedby={form.formState.errors.type ? 'type-error' : undefined}>
-              {transactionTypes.map((type) => <option key={type} value={type}>{type === 'DEPOSIT' ? 'Dépôt' : type === 'WITHDRAWAL' ? 'Retrait' : 'Transfert'}</option>)}
-            </select>
-            {form.formState.errors.type && <span className="field-error" id="type-error">{form.formState.errors.type.message}</span>}
+            <Controller
+              control={form.control}
+              name="type"
+              render={({ field }) => <SelectField id="type" label="Type d’opération" required value={field.value} options={typeOptions} onChange={field.onChange} invalid={Boolean(errors.type)} describedBy={errors.type ? 'type-error' : undefined} />}
+            />
+            {errors.type && <span className="field-error" id="type-error">{errors.type.message}</span>}
           </div>
 
           <div className="field">
-            <label htmlFor="currency">Devise <span aria-hidden="true">*</span></label>
-            <select id="currency" {...form.register('currency')} aria-invalid={Boolean(form.formState.errors.currency)} aria-describedby={form.formState.errors.currency ? 'currency-error' : undefined}>
-              {currencies.map((currency) => <option key={currency} value={currency}>{currency}</option>)}
-            </select>
-            {form.formState.errors.currency && <span className="field-error" id="currency-error">{form.formState.errors.currency.message}</span>}
+            <Controller
+              control={form.control}
+              name="currency"
+              render={({ field }) => <SelectField id="currency" label="Devise" required value={field.value} options={currencyOptions} onChange={field.onChange} invalid={Boolean(errors.currency)} describedBy={errors.currency ? 'currency-error' : undefined} />}
+            />
+            {errors.currency && <span className="field-error" id="currency-error">{errors.currency.message}</span>}
           </div>
 
           <div className="field form-grid__wide">
             <label htmlFor="amount">Montant <span aria-hidden="true">*</span></label>
             <div className="input-with-suffix">
-              <input id="amount" type="text" inputMode="decimal" autoComplete="off" placeholder="0,00" maxLength={15} {...form.register('amount')} aria-invalid={Boolean(form.formState.errors.amount)} aria-describedby={form.formState.errors.amount ? 'amount-error' : 'amount-help'} />
+              <input
+                id="amount"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0,00"
+                maxLength={15}
+                {...form.register('amount', { setValueAs: (value: unknown) => typeof value === 'string' ? value.replace(',', '.') : value })}
+                aria-invalid={Boolean(errors.amount)}
+                aria-describedby={errors.amount ? 'amount-error' : 'amount-help'}
+              />
               <span>{form.watch('currency')}</span>
             </div>
-            <span className={form.formState.errors.amount ? 'field-error' : 'field-hint'} id={form.formState.errors.amount ? 'amount-error' : 'amount-help'}>{form.formState.errors.amount?.message ?? 'Montant positif, jusqu’à 12 chiffres et 2 décimales. La valeur est conservée exactement.'}</span>
+            <span className={errors.amount ? 'field-error' : 'field-hint'} id={errors.amount ? 'amount-error' : 'amount-help'}>
+              {errors.amount?.message ?? 'Jusqu’à 12 chiffres et 2 décimales.'}
+            </span>
           </div>
 
           <div className="field form-grid__wide">
             <label htmlFor="counterparty">Contrepartie <span aria-hidden="true">*</span></label>
-            <input id="counterparty" type="text" autoComplete="off" maxLength={100} placeholder="Nom du bénéficiaire ou de l’émetteur" {...form.register('counterparty')} aria-invalid={Boolean(form.formState.errors.counterparty)} aria-describedby={form.formState.errors.counterparty ? 'counterparty-error' : undefined} />
-            {form.formState.errors.counterparty && <span className="field-error" id="counterparty-error">{form.formState.errors.counterparty.message}</span>}
+            <input id="counterparty" type="text" autoComplete="off" maxLength={100} placeholder="Nom du bénéficiaire ou de l’émetteur" {...form.register('counterparty')} aria-invalid={Boolean(errors.counterparty)} aria-describedby={errors.counterparty ? 'counterparty-error' : undefined} />
+            {errors.counterparty && <span className="field-error" id="counterparty-error">{errors.counterparty.message}</span>}
           </div>
 
           <div className="field form-grid__wide">
             <label htmlFor="description">Description <span className="optional-label">Optionnel</span></label>
-            <textarea id="description" rows={3} maxLength={255} placeholder="Ajoutez une note pour faciliter le suivi…" {...form.register('description')} aria-invalid={Boolean(form.formState.errors.description)} aria-describedby="description-help" />
-            <div className="field-footnote"><span className={form.formState.errors.description ? 'field-error' : 'field-hint'} id="description-help">{form.formState.errors.description?.message ?? '255 caractères maximum.'}</span><span className="field-hint">{form.watch('description')?.length ?? 0}/255</span></div>
+            <textarea id="description" rows={3} maxLength={255} placeholder="Ajoutez une note pour faciliter le suivi…" {...form.register('description')} aria-invalid={Boolean(errors.description)} aria-describedby="description-help" />
+            <div className="field-footnote">
+              <span className={errors.description ? 'field-error' : 'field-hint'} id="description-help">{errors.description?.message ?? '255 caractères maximum.'}</span>
+              <span className="field-hint">{form.watch('description')?.length ?? 0}/255</span>
+            </div>
           </div>
         </div>
 
-        <div className="form-notice"><span aria-hidden="true">ⓘ</span><p>La transaction sera créée avec le statut <strong>En attente</strong>. Une approbation est nécessaire pour finaliser son traitement.</p></div>
-        {mutation.isError && <div className="form-alert" role="alert">{mutation.error.message}</div>}
-        <div className="form-actions"><Link className="button button--secondary" to="/transactions">Annuler</Link><button className="button button--primary" type="submit" disabled={mutation.isPending}>{mutation.isPending ? <><span className="spinner" aria-hidden="true" /> Enregistrement…</> : 'Créer la transaction'}</button></div>
+        <div className="form-notice"><span aria-hidden="true">ⓘ</span><p>La transaction sera ajoutée <strong>en attente</strong> et pourra être approuvée ou rejetée ensuite.</p></div>
+        <div className="form-global-message" role="status" aria-live="polite">{globalError}</div>
+        <div className="form-actions">
+          <Link className="button button--secondary" to="/transactions">Annuler</Link>
+          <button className="button button--primary" type="submit" disabled={mutation.isPending}>
+            {mutation.isPending ? <><span className="spinner" aria-hidden="true" /> Création…</> : 'Créer'}
+          </button>
+        </div>
       </form>
     </div>
   );

@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn, type Relation } from 'typeorm';
 import { TransactionStatus } from '../transaction.enums';
 import { Transaction } from './transaction.entity';
 
@@ -7,7 +7,7 @@ export class TransactionStatusHistory {
   @PrimaryGeneratedColumn({ type: 'bigint' }) id!: string;
   @Column({ type: 'uuid' }) transaction_id!: string;
   @ManyToOne(() => Transaction, (transaction) => transaction.history, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'transaction_id' }) transaction!: Transaction;
+  @JoinColumn({ name: 'transaction_id' }) transaction!: Relation<Transaction>;
   @Column({ type: 'enum', enum: TransactionStatus, enumName: 'transaction_status', nullable: true }) from_status!: TransactionStatus | null;
   @Column({ type: 'enum', enum: TransactionStatus, enumName: 'transaction_status' }) to_status!: TransactionStatus;
   @Column({ type: 'text', nullable: true }) reason!: string | null;

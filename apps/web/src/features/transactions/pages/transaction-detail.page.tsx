@@ -1,14 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
-import type { ReactNode } from 'react';
+import type { FormEvent, ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, errorMessage } from '../../../shared/http/api-error';
 import { ErrorPanel } from '../../../shared/ui/feedback';
 import { StatusBadge } from '../../../shared/ui/status-badge';
-import { formatDate, formatMoney } from '../../../shared/utils/format';
-import { useDecideTransaction, useTransaction } from '../hooks/transactions.hooks';
+import { useToast } from '../../../shared/ui/toast';
+import { formatAmount, formatDate } from '../../../shared/utils/format';
+import { rejectionReasonSchema, type TransactionStatus } from '../schemas/transaction.schemas';
+import { useApproveTransaction, useRejectTransaction, useTransaction } from '../hooks/transactions.hooks';
 
-function DetailModal({ children }: { children: ReactNode }) {
+const statusLabels: Record<TransactionStatus, string> = {
+  PENDING: 'En attente',
+  APPROVED: 'Approuvée',
+  REJECTED: 'Rejetée',
+};
+
+function transactionTypeLabel(type: 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER'): string {
+  if (type === 'DEPOSIT') return 'Dépôt';
+  if (type === 'WITHDRAWAL') return 'Retrait';
+  return 'Transfert';
+}
+
+function DetailModal({ children, decisionOpen, processing, onCancelDecision }: { children: ReactNode; decisionOpen: boolean; processing: boolean; onCancelDecision: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const navigate = useNavigate();
 
@@ -21,13 +34,28 @@ function DetailModal({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  function close(): void {
-    navigate(-1);
-  }
-
   return (
-    <dialog className="detail-modal" ref={dialogRef} onCancel={(event) => { event.preventDefault(); close(); }} onClick={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <button className="detail-modal__close" type="button" onClick={close} aria-label="Fermer le détail">×</button>
+    <dialog
+      className="detail-modal"
+      ref={dialogRef}
+      aria-label="Détail de la transaction"
+      onCancel={(event) => {
+        if (decisionOpen) {
+          event.preventDefault();
+          if (!processing) onCancelDecision();
+          return;
+        }
+        event.preventDefault();
+        navigate(-1);
+      }}
+      onClick={(event) => {
+        if (event.target !== event.currentTarget) return;
+        if (decisionOpen && !processing) onCancelDecision();
+        else if (decisionOpen) return;
+        else navigate(-1);
+      }}
+    >
+      <button className="detail-modal__close" type="button" disabled={processing} onClick={() => decisionOpen ? onCancelDecision() : navigate(-1)} aria-label={decisionOpen ? 'Retour au détail' : 'Fermer le détail'}>×</button>
       {children}
     </dialog>
   );
@@ -36,136 +64,233 @@ function DetailModal({ children }: { children: ReactNode }) {
 export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }) {
   const { id = '' } = useParams();
   const transactionQuery = useTransaction(id);
-  const decision = useDecideTransaction(id);
-  const [rejectDialogOpen, setRejectDialogOpen] = useState(false);
-  const [approveDialogOpen, setApproveDialogOpen] = useState(false);
+  const approveMutation = useApproveTransaction(id);
+  const rejectMutation = useRejectTransaction(id);
+  const { notify } = useToast();
+  const [decisionMode, setDecisionMode] = useState<'approve' | 'reject' | null>(null);
   const [reason, setReason] = useState('');
   const [reasonError, setReasonError] = useState('');
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const approveDialogRef = useRef<HTMLDialogElement>(null);
-  const reasonRef = useRef<HTMLTextAreaElement>(null);
+  const approveConfirmRef = useRef<HTMLButtonElement>(null);
+  const reasonInputRef = useRef<HTMLTextAreaElement>(null);
   const transaction = transactionQuery.data;
+  const isProcessing = approveMutation.isPending || rejectMutation.isPending;
+
+  useEffect(() => {
+    if (decisionMode === 'approve') approveConfirmRef.current?.focus();
+    if (decisionMode === 'reject') reasonInputRef.current?.focus();
+  }, [decisionMode]);
+
+  useEffect(() => {
+    if (asModal || decisionMode === null || isProcessing) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setDecisionMode(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [asModal, decisionMode, isProcessing]);
 
   function present(content: ReactNode): ReactNode {
-    return asModal ? <DetailModal>{content}</DetailModal> : content;
+    return asModal
+      ? <DetailModal decisionOpen={decisionMode !== null} processing={isProcessing} onCancelDecision={() => setDecisionMode(null)}>{content}</DetailModal>
+      : content;
   }
 
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
-    if (rejectDialogOpen && !dialog.open) {
-      dialog.showModal();
-      reasonRef.current?.focus();
-    } else if (!rejectDialogOpen && dialog.open) {
-      dialog.close();
+  function openApprove(): void {
+    approveMutation.reset();
+    setDecisionMode('approve');
+  }
+
+  function openReject(): void {
+    rejectMutation.reset();
+    setReason('');
+    setReasonError('');
+    setDecisionMode('reject');
+  }
+
+  function handleDecisionError(error: unknown): void {
+    if (error instanceof ApiError && error.status === 409 && error.code === 'INVALID_STATUS_TRANSITION') {
+      setDecisionMode(null);
+      notify('Cette transaction a déjà été traitée.', 'error');
     }
-  }, [rejectDialogOpen]);
-
-  useEffect(() => {
-    const dialog = approveDialogRef.current;
-    if (!dialog) return;
-    if (approveDialogOpen && !dialog.open) dialog.showModal();
-    else if (!approveDialogOpen && dialog.open) dialog.close();
-  }, [approveDialogOpen]);
-
-  function approve(): void {
-    if (transaction) setApproveDialogOpen(true);
   }
 
-  function confirmApprove(event: FormEvent<HTMLFormElement>): void {
+  function approve(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    decision.mutate({ decision: 'approve' }, { onSuccess: () => setApproveDialogOpen(false) });
+    if (isProcessing || transaction?.status !== 'PENDING') return;
+    approveMutation.mutate(undefined, {
+      onSuccess: () => setDecisionMode(null),
+      onError: handleDecisionError,
+    });
   }
 
   function reject(event: FormEvent<HTMLFormElement>): void {
     event.preventDefault();
-    const cleaned = reason.trim();
-    if (cleaned.length < 3 || cleaned.length > 255) {
-      setReasonError('Le motif doit contenir entre 3 et 255 caractères.');
+    if (isProcessing || transaction?.status !== 'PENDING') return;
+    const result = rejectionReasonSchema.safeParse(reason);
+    if (!result.success) {
+      setReasonError(result.error.issues[0]?.message ?? 'Saisissez un motif valide.');
+      reasonInputRef.current?.focus();
       return;
     }
     setReasonError('');
-    decision.mutate({ decision: 'reject', reason: cleaned }, {
-      onSuccess: () => setRejectDialogOpen(false),
+    rejectMutation.mutate(result.data, {
+      onSuccess: () => setDecisionMode(null),
+      onError: handleDecisionError,
     });
   }
 
   if (transactionQuery.isPending) {
-    return present(<div className="page-stack"><div className="skeleton skeleton--title" /><div className="panel detail-skeleton"><div className="skeleton skeleton--line" /><div className="skeleton skeleton--line" /><div className="skeleton skeleton--line" /></div></div>);
+    return present(
+      <div className="page-stack">
+        <div className="skeleton skeleton--title" />
+        <div className="panel detail-skeleton"><div className="skeleton skeleton--line" /><div className="skeleton skeleton--line" /><div className="skeleton skeleton--line" /></div>
+      </div>,
+    );
   }
 
   if (transactionQuery.isError && transactionQuery.error instanceof ApiError && transactionQuery.error.status === 404) {
-    return present(<div className="page-stack"><Link className="back-link" to="/transactions">← Retour au registre</Link><section className="empty-state panel"><span className="empty-state__icon" aria-hidden="true">?</span><h1>Transaction introuvable</h1><p>Elle n’existe pas ou n’est plus accessible.</p><Link className="button button--primary" to="/transactions">Retour aux transactions</Link></section></div>);
+    return present(
+      <div className="page-stack">
+        <section className="empty-state panel">
+          <span className="empty-state__icon" aria-hidden="true">?</span>
+          <h1>Transaction introuvable</h1>
+          <p>Cette transaction n’existe pas ou n’est plus disponible.</p>
+          <Link className="button button--primary" to="/transactions">Retour aux transactions</Link>
+        </section>
+      </div>,
+    );
   }
 
   if (transactionQuery.isError || !transaction) {
-    return present(<div className="page-stack"><Link className="back-link" to="/transactions">← Retour au registre</Link><ErrorPanel message={errorMessage(transactionQuery.error)} onRetry={() => void transactionQuery.refetch()} /></div>);
+    return present(
+      <div className="page-stack">
+        <Link className="back-link" to="/transactions"><span aria-hidden="true">←</span> Retour aux transactions</Link>
+        <ErrorPanel message={errorMessage(transactionQuery.error)} onRetry={() => void transactionQuery.refetch()} />
+      </div>,
+    );
   }
 
-  const isPending = transaction.status === 'PENDING';
+  const canDecide = transaction.status === 'PENDING';
+  const rejectError = rejectMutation.error instanceof ApiError ? rejectMutation.error.message : rejectMutation.error instanceof Error ? rejectMutation.error.message : '';
+  const approveError = approveMutation.error instanceof ApiError ? approveMutation.error.message : approveMutation.error instanceof Error ? approveMutation.error.message : '';
+
   return present(
     <div className="page-stack">
-      <Link className="back-link" to="/transactions"><span aria-hidden="true">←</span> Retour au registre</Link>
-      <div className="detail-heading">
-        <div><div className="eyebrow">DÉTAIL DE L’OPÉRATION</div><h1>{transaction.reference}</h1><p>Créée le {formatDate(transaction.createdAt)}</p></div>
-        <div className="detail-heading__status"><StatusBadge status={transaction.status} /><span className="type-chip">{transaction.type === 'DEPOSIT' ? 'Dépôt' : transaction.type === 'WITHDRAWAL' ? 'Retrait' : 'Transfert'}</span></div>
-      </div>
+      <Link className="back-link" to="/transactions"><span aria-hidden="true">←</span> Retour aux transactions</Link>
+
+      <header className="detail-heading">
+        <div>
+          <div className="eyebrow">DÉTAIL DE L’OPÉRATION</div>
+          <h1>{transaction.reference}</h1>
+          <p>Créée le {formatDate(transaction.createdAt)}</p>
+        </div>
+        <div className="detail-heading__status">
+          <StatusBadge status={transaction.status} />
+          <span className="type-chip">{transactionTypeLabel(transaction.type)}</span>
+        </div>
+      </header>
 
       <div className="detail-layout">
         <section className="panel detail-main" aria-labelledby="overview-heading">
-          <div className="panel__heading"><div><h2 id="overview-heading">Vue d’ensemble</h2><p>Informations enregistrées pour cette transaction.</p></div></div>
-          <div className="amount-hero"><span>Montant de la transaction</span><strong>{formatMoney(transaction.amount, transaction.currency)}</strong><small>{transaction.currency}</small></div>
+          <div className="panel__heading">
+            <div><h2 id="overview-heading">Vue d’ensemble</h2><p>Informations enregistrées pour cette opération.</p></div>
+          </div>
+          <div className="amount-hero">
+            <span>Montant de la transaction</span>
+            <strong>{formatAmount(transaction.amount, transaction.currency)}</strong>
+            <small>{transaction.currency}</small>
+          </div>
           <dl className="detail-grid">
             <div><dt>Contrepartie</dt><dd>{transaction.counterparty}</dd></div>
-            <div><dt>Type d’opération</dt><dd>{transaction.type === 'DEPOSIT' ? 'Dépôt' : transaction.type === 'WITHDRAWAL' ? 'Retrait' : 'Transfert'}</dd></div>
+            <div><dt>Type d’opération</dt><dd>{transactionTypeLabel(transaction.type)}</dd></div>
+            <div><dt>Statut</dt><dd>{statusLabels[transaction.status]}</dd></div>
             <div><dt>Date de création</dt><dd>{formatDate(transaction.createdAt)}</dd></div>
             <div><dt>Dernière mise à jour</dt><dd>{formatDate(transaction.updatedAt)}</dd></div>
             <div><dt>Décidée le</dt><dd>{transaction.decidedAt ? formatDate(transaction.decidedAt) : '—'}</dd></div>
-            <div><dt>Identifiant</dt><dd className="monospace-value">{transaction.id}</dd></div>
             <div className="detail-grid__wide"><dt>Description</dt><dd>{transaction.description || 'Aucune description'}</dd></div>
             {transaction.rejectionReason && <div className="detail-grid__wide"><dt>Motif du rejet</dt><dd>{transaction.rejectionReason}</dd></div>}
           </dl>
 
           <div className="decision-area">
-            <div><h3>Décision</h3><p>{isPending ? 'Cette transaction attend une validation.' : 'Cette transaction a été traitée.'}</p></div>
-            {isPending && <div className="decision-actions"><button className="button button--secondary button--danger" type="button" disabled={decision.isPending} onClick={() => { setReason(''); setReasonError(''); setRejectDialogOpen(true); }}>Rejeter</button><button className="button button--primary" type="button" disabled={decision.isPending} onClick={approve}>{decision.isPending ? <><span className="spinner" aria-hidden="true" /> Traitement…</> : 'Approuver'}</button></div>}
-            {!isPending && <span className="terminal-note">Aucune action supplémentaire n’est possible.</span>}
+            {decisionMode === null
+              ? <>
+                  <div><h3>Décision</h3><p>{canDecide ? 'Cette transaction attend votre validation.' : 'Cette transaction a été traitée.'}</p></div>
+                  {canDecide
+                    ? <div className="decision-actions">
+                        <button className="button button--secondary button--danger" type="button" disabled={isProcessing} onClick={openReject}>Rejeter</button>
+                        <button className="button button--primary" type="button" disabled={isProcessing} onClick={openApprove}>Approuver</button>
+                      </div>
+                    : <span className="terminal-note">Aucune autre décision n’est possible.</span>}
+                </>
+              : <form className="decision-confirmation" aria-labelledby="decision-confirmation-title" onSubmit={decisionMode === 'approve' ? approve : reject} noValidate>
+                  <div className="decision-confirmation__heading">
+                    <span className={`decision-confirmation__icon${decisionMode === 'approve' ? ' decision-confirmation__icon--approve' : ' decision-confirmation__icon--reject'}`} aria-hidden="true">{decisionMode === 'approve' ? '✓' : '!'}</span>
+                    <div>
+                      <h3 id="decision-confirmation-title">{decisionMode === 'approve' ? 'Confirmer l’approbation' : 'Confirmer le rejet'}</h3>
+                      <p>{decisionMode === 'approve' ? 'Cette décision ne pourra pas être annulée.' : 'Le motif sera conservé dans l’historique.'}</p>
+                    </div>
+                    <button className="decision-confirmation__close" type="button" disabled={isProcessing} onClick={() => setDecisionMode(null)} aria-label="Retour au détail">×</button>
+                  </div>
+
+                  {decisionMode === 'approve'
+                    ? <div className="approval-summary"><span>{transaction.reference}</span><strong>{formatAmount(transaction.amount, transaction.currency)}</strong><small>{transaction.counterparty}</small></div>
+                    : <div className="field">
+                        <label htmlFor="reject-reason">Motif <span aria-hidden="true">*</span></label>
+                        <textarea
+                          id="reject-reason"
+                          ref={reasonInputRef}
+                          rows={4}
+                          maxLength={255}
+                          value={reason}
+                          onChange={(event) => { setReason(event.target.value); setReasonError(''); }}
+                          aria-invalid={Boolean(reasonError)}
+                          aria-describedby={reasonError ? 'reason-error' : 'reason-help'}
+                          placeholder="Indiquez la raison du rejet…"
+                        />
+                        {reasonError
+                          ? <span className="field-error" id="reason-error">{reasonError}</span>
+                          : <span className="field-hint" id="reason-help">{reason.trim().length}/255 caractères (minimum 3).</span>}
+                      </div>}
+
+                  {decisionMode === 'approve' && approveError && <p className="form-alert" role="alert">{approveError}</p>}
+                  {decisionMode === 'reject' && rejectError && <p className="form-alert" role="alert">{rejectError}</p>}
+                  <div className="decision-confirmation__actions">
+                    <button className="button button--secondary" type="button" disabled={isProcessing} onClick={() => setDecisionMode(null)}>Annuler</button>
+                    <button
+                      className={`button ${decisionMode === 'approve' ? 'button--primary' : 'button--danger-solid'}`}
+                      type="submit"
+                      ref={decisionMode === 'approve' ? approveConfirmRef : undefined}
+                      disabled={isProcessing || !canDecide}
+                    >
+                      {isProcessing ? 'Traitement…' : decisionMode === 'approve' ? 'Confirmer l’approbation' : 'Confirmer le rejet'}
+                    </button>
+                  </div>
+                </form>}
           </div>
         </section>
 
         <section className="panel history-panel" aria-labelledby="history-heading">
-          <div className="panel__heading"><div><h2 id="history-heading">Historique</h2><p>Événements de statut de l’opération.</p></div></div>
-          {transaction.history && transaction.history.length > 0 ? (
-            <ol className="timeline">
-              {transaction.history.map((item, index) => (
-                <li className="timeline__item" key={item.id}>
-                  <span className={`timeline__marker timeline__marker--${item.toStatus.toLowerCase()}`} aria-hidden="true">{item.toStatus === 'APPROVED' ? '✓' : item.toStatus === 'REJECTED' ? '×' : '·'}</span>
-                  <div className="timeline__content"><strong>{item.toStatus === 'PENDING' ? 'Transaction créée' : item.toStatus === 'APPROVED' ? 'Transaction approuvée' : 'Transaction rejetée'}</strong><time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>{item.reason && <p>Motif : {item.reason}</p>}</div>
-                  {index === 0 && <span className="timeline__origin">ORIGINE</span>}
-                </li>
-              ))}
-            </ol>
-          ) : <p className="muted-copy">Aucun événement dans l’historique.</p>}
+          <div className="panel__heading">
+            <div><h2 id="history-heading">Historique</h2><p>Suivi des changements de statut.</p></div>
+          </div>
+          {transaction.history && transaction.history.length > 0
+            ? <ol className="timeline">
+                {transaction.history.map((item, index) => (
+                  <li className="timeline__item" key={item.id}>
+                    <span className={`timeline__marker timeline__marker--${item.toStatus.toLowerCase()}`} aria-hidden="true">{item.toStatus === 'APPROVED' ? '✓' : item.toStatus === 'REJECTED' ? '×' : '·'}</span>
+                    <div className="timeline__content">
+                      <strong>{item.fromStatus ? statusLabels[item.fromStatus] : 'Créée'} → {statusLabels[item.toStatus]}</strong>
+                      <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
+                      {item.reason && <p>Motif : {item.reason}</p>}
+                    </div>
+                    {index === 0 && <span className="timeline__origin">ORIGINE</span>}
+                  </li>
+                ))}
+              </ol>
+            : <p className="muted-copy">Aucun événement dans l’historique.</p>}
         </section>
       </div>
 
-      <dialog className="dialog" ref={dialogRef} onClose={() => setRejectDialogOpen(false)} aria-labelledby="reject-dialog-title">
-        <form onSubmit={reject} noValidate>
-          <div className="dialog__header"><span className="dialog__icon" aria-hidden="true">!</span><button type="button" className="dialog__close" aria-label="Fermer" onClick={() => setRejectDialogOpen(false)}>×</button><div><h2 id="reject-dialog-title">Rejeter cette transaction ?</h2><p>Indiquez le motif qui sera conservé dans l’historique.</p></div></div>
-          <div className="field"><label htmlFor="reject-reason">Motif du rejet <span aria-hidden="true">*</span></label><textarea ref={reasonRef} id="reject-reason" rows={4} maxLength={255} value={reason} onChange={(event) => { setReason(event.target.value); setReasonError(''); }} aria-invalid={Boolean(reasonError)} aria-describedby={reasonError ? 'reason-error' : 'reason-help'} placeholder="Décrivez la raison du rejet…" />{reasonError ? <span className="field-error" id="reason-error">{reasonError}</span> : <span className="field-hint" id="reason-help">{reason.trim().length}/255 caractères (minimum 3).</span>}</div>
-          {decision.isError && <p role="alert" className="form-alert">{decision.error instanceof Error ? decision.error.message : 'Le rejet a échoué. Réessayez.'}</p>}
-          <div className="form-actions"><button className="button button--secondary" type="button" onClick={() => setRejectDialogOpen(false)}>Annuler</button><button className="button button--danger-solid" type="submit" disabled={decision.isPending}>{decision.isPending ? <><span className="spinner" aria-hidden="true" /> Rejet…</> : 'Confirmer le rejet'}</button></div>
-        </form>
-      </dialog>
-
-      <dialog className="dialog" ref={approveDialogRef} onClose={() => setApproveDialogOpen(false)} aria-labelledby="approve-dialog-title">
-        <form onSubmit={confirmApprove}>
-          <div className="dialog__header"><span className="dialog__icon dialog__icon--approve" aria-hidden="true">✓</span><button type="button" className="dialog__close" aria-label="Fermer" onClick={() => setApproveDialogOpen(false)}>×</button><div><h2 id="approve-dialog-title">Confirmer l’approbation</h2><p>Vous allez approuver cette transaction. Cette décision ne pourra pas être annulée.</p></div></div>
-          <div className="approval-summary"><span>{transaction.reference}</span><strong>{formatMoney(transaction.amount, transaction.currency)}</strong><small>{transaction.counterparty}</small></div>
-          {decision.isError && <p role="alert" className="form-alert">{decision.error instanceof Error ? decision.error.message : 'L’approbation a échoué. Réessayez.'}</p>}
-          <div className="form-actions"><button className="button button--secondary" type="button" onClick={() => setApproveDialogOpen(false)}>Annuler</button><button className="button button--primary" type="submit" disabled={decision.isPending}>{decision.isPending ? <><span className="spinner" aria-hidden="true" /> Approbation…</> : 'Confirmer l’approbation'}</button></div>
-        </form>
-      </dialog>
-    </div>
+    </div>,
   );
 }

@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Headers, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { BadRequestException, Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Query, Res } from '@nestjs/common';
+import { ApiCreatedResponse, ApiHeader, ApiOkResponse, ApiTags, ApiUnprocessableEntityResponse } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { CreateTransactionDto } from './dto/create-transaction.dto';
 import { ListTransactionsDto } from './dto/list-transactions.dto';
@@ -14,11 +14,38 @@ export class TransactionsController {
   constructor(private readonly service: TransactionsService) {}
 
   @Post()
+  @ApiHeader({ name: 'Idempotency-Key', required: false, schema: { type: 'string', minLength: 1, maxLength: 128 } })
   @ApiCreatedResponse({ type: TransactionResponseDto })
-  async create(@Body() dto: CreateTransactionDto, @Res({ passthrough: true }) response: Response): Promise<TransactionResponseDto> {
-    const transaction = await this.service.create(dto);
-    response.location(`/api/v1/transactions/${transaction.id}`);
-    return TransactionResponseDto.fromEntity(transaction);
+  @ApiOkResponse({ type: TransactionResponseDto, description: 'Transaction existante retournée pour une clé idempotente.' })
+  @ApiUnprocessableEntityResponse({
+    description: 'IDEMPOTENCY_KEY_REUSED : la clé a déjà servi avec un contenu différent.',
+    schema: {
+      example: {
+        error: {
+          code: 'IDEMPOTENCY_KEY_REUSED',
+          message: 'Cette clé d’idempotence a déjà été utilisée pour une autre transaction.',
+          details: null,
+          requestId: 'request-id',
+        },
+      },
+    },
+  })
+  async create(
+    @Body() dto: CreateTransactionDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res() response: Response,
+  ): Promise<void> {
+    if (idempotencyKey !== undefined && (idempotencyKey.length < 1 || idempotencyKey.length > 128)) {
+      throw new BadRequestException({ message: ['Idempotency-Key must be between 1 and 128 characters'] });
+    }
+
+    const result = await this.service.create(dto, idempotencyKey);
+    if (result.created) {
+      response.location(`/api/v1/transactions/${result.transaction.id}`);
+      response.status(HttpStatus.CREATED).json(TransactionResponseDto.fromEntity(result.transaction));
+      return;
+    }
+    response.status(HttpStatus.OK).json(TransactionResponseDto.fromEntity(result.transaction));
   }
 
   @Get()
@@ -42,6 +69,7 @@ export class TransactionsController {
   }
 
   @Post(':id/approve')
+  @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: TransactionResponseDto })
   async approve(@Param('id', new ParseUUIDPipe()) id: string): Promise<TransactionResponseDto> {
     return TransactionResponseDto.fromEntity(
@@ -50,6 +78,7 @@ export class TransactionsController {
   }
 
   @Post(':id/reject')
+  @HttpCode(HttpStatus.OK)
   @ApiOkResponse({ type: TransactionResponseDto })
   async reject(
     @Param('id', new ParseUUIDPipe()) id: string,

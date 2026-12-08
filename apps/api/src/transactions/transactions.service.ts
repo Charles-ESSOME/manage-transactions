@@ -1,4 +1,4 @@
-import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, Repository, SelectQueryBuilder } from 'typeorm';
 import { Transaction } from './entities/transaction.entity';
@@ -15,23 +15,59 @@ export class TransactionsService {
     @InjectRepository(Transaction) private readonly transactions: Repository<Transaction>,
   ) {}
 
-  async create(dto: CreateTransactionDto): Promise<Transaction> {
+  async create(dto: CreateTransactionDto, idempotencyKey?: string): Promise<{ transaction: Transaction; created: boolean }> {
     return this.dataSource.transaction(async (manager) => {
-      try {
-        const repository = manager.getRepository(Transaction);
-        const transaction = repository.create({
-          type: dto.type, amount: dto.amount, currency: dto.currency,
-          counterparty: dto.counterparty, description: dto.description ?? null,
-        });
-        const saved = await repository.save(transaction);
-        await manager.getRepository(TransactionStatusHistory).save({
-          transaction_id: saved.id, from_status: null, to_status: saved.status, reason: null,
-        });
-        return saved;
-      } catch (error: unknown) {
-        throw error;
+      const normalizedAmount = this.normalizeAmount(dto.amount);
+      const inserted: unknown = await manager.query(
+        `INSERT INTO transactions (type, amount, currency, counterparty, description, idempotency_key)
+         VALUES ($1, $2, $3, $4, $5, $6)
+         ON CONFLICT (idempotency_key) DO NOTHING
+         RETURNING *`,
+        [dto.type, normalizedAmount, dto.currency, dto.counterparty, dto.description ?? null, idempotencyKey ?? null],
+      );
+      const insertedId = this.returnedId(inserted);
+      const repository = manager.getRepository(Transaction);
+
+      if (!insertedId) {
+        if (idempotencyKey === undefined) throw new Error('Transaction insert returned no row without an idempotency key');
+        const existing = await repository.findOneBy({ idempotency_key: idempotencyKey });
+        if (!existing) throw new Error('Idempotency conflict row could not be loaded');
+
+        const sameRequest = existing.type === dto.type
+          && this.normalizeAmount(existing.amount) === normalizedAmount
+          && existing.currency === dto.currency
+          && existing.counterparty === dto.counterparty
+          && existing.description === (dto.description ?? null);
+        if (!sameRequest) {
+          throw new UnprocessableEntityException({
+            code: 'IDEMPOTENCY_KEY_REUSED',
+            message: 'Cette clé d’idempotence a déjà été utilisée pour une autre transaction.',
+            details: null,
+          });
+        }
+        return { transaction: existing, created: false };
       }
+
+      const saved = await repository.findOneBy({ id: insertedId });
+      if (!saved) throw new NotFoundException();
+      await manager.getRepository(TransactionStatusHistory).save({
+        transaction_id: saved.id, from_status: null, to_status: saved.status, reason: null,
+      });
+      return { transaction: saved, created: true };
     });
+  }
+
+  private normalizeAmount(amount: string): string {
+    const [integerPart = '0', fractionPart = ''] = amount.split('.');
+    const integer = integerPart.replace(/^0+(?=\d)/, '') || '0';
+    return `${integer}.${fractionPart.padEnd(2, '0')}`;
+  }
+
+  private returnedId(result: unknown): string | undefined {
+    if (!Array.isArray(result) || result.length === 0) return undefined;
+    const first: unknown = result[0];
+    if (typeof first !== 'object' || first === null || !('id' in first)) return undefined;
+    return typeof first.id === 'string' ? first.id : undefined;
   }
 
   async list(query: ListTransactionsDto): Promise<{ data: Transaction[]; total: number }> {
@@ -53,6 +89,14 @@ export class TransactionsService {
 
   async decide(id: string, target: TransactionStatus.APPROVED | TransactionStatus.REJECTED, reason?: string): Promise<Transaction> {
     return this.dataSource.transaction(async (manager) => {
+      if (!canTransition(TransactionStatus.PENDING, target)) {
+        throw new ConflictException({
+          code: 'INVALID_STATUS_TRANSITION',
+          message: 'Transaction status cannot be changed',
+          details: { currentStatus: TransactionStatus.PENDING },
+        });
+      }
+
       const updateResult = await manager.createQueryBuilder()
         .update(Transaction)
         .set({

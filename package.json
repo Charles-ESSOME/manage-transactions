@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "concurrently -n api,web -c blue,green \"npm run start:dev --workspace apps/api\" \"npm run dev --workspace apps/web\"",
+    "lint": "eslint \"apps/api/src/**/*.ts\" \"apps/api/test/**/*.ts\" \"apps/web/src/**/*.ts\" \"apps/web/src/**/*.tsx\"",
     "build": "npm run build --workspace apps/api && npm run build --workspace apps/web",
     "typecheck": "npx tsc --noEmit -p apps/api/tsconfig.json && npm run typecheck --workspace apps/web",
     "test": "npm --workspace apps/api run test",
@@ -33,6 +34,6 @@
     "@nestjs/platform-express": "11.2.12"
   },
   "devDependencies": {
-    "concurrently": "^9.2.1"
+    "concurrently": "^9.2.5"
   }
 }

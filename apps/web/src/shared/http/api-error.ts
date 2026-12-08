@@ -13,11 +13,11 @@ export type ValidationDetail = { field: string; message: string };
 
 export class ApiError extends Error {
   constructor(
-    message: string,
     readonly status: number,
     readonly code: string,
+    message: string,
     readonly details: unknown,
-    readonly requestId: string | undefined,
+    readonly requestId?: string,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -38,13 +38,13 @@ export async function toApiError(response: Response): Promise<ApiError> {
   const payload: unknown = await response.json().catch(() => null);
   const parsed = apiErrorSchema.safeParse(payload);
   if (!parsed.success) {
-    return new ApiError('La réponse du serveur est invalide.', response.status, 'INVALID_RESPONSE', null, undefined);
+    return new ApiError(response.status, 'INVALID_RESPONSE', 'La réponse du serveur est invalide.', null);
   }
   const { code, message, details, requestId } = parsed.data.error;
-  return new ApiError(message, response.status, code, details ?? null, requestId ?? undefined);
+  return new ApiError(response.status, code, message, details ?? null, requestId ?? undefined);
 }
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
-  return 'Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.';
+  return 'Une erreur inattendue est survenue. Réessayez.';
 }

@@ -44,10 +44,21 @@ export class HttpExceptionFilter implements ExceptionFilter {
         details = typeof objectPayload.details === 'object' && objectPayload.details !== null
           ? objectPayload.details as Record<string, unknown>
           : null;
+      } else if (status === HttpStatus.UNPROCESSABLE_ENTITY) {
+        const objectPayload = typeof payload === 'object' && payload !== null
+          ? payload as Record<string, unknown>
+          : {};
+        code = typeof objectPayload.code === 'string' ? objectPayload.code : 'UNPROCESSABLE_ENTITY';
+        message = typeof objectPayload.message === 'string' ? objectPayload.message : 'Request could not be processed';
+        details = typeof objectPayload.details === 'object' && objectPayload.details !== null
+          ? objectPayload.details as Record<string, unknown>
+          : null;
+      } else if (status >= HttpStatus.INTERNAL_SERVER_ERROR) {
+        code = 'INTERNAL_ERROR';
+        message = 'An unexpected error occurred';
+        this.logger.error('Unhandled request error', exception.stack);
       } else {
-        message = typeof payload === 'object' && payload !== null && 'message' in payload
-          ? String((payload as { message: unknown }).message)
-          : 'Request failed';
+        message = 'Request failed';
       }
     } else {
       this.logger.error('Unhandled request error', exception instanceof Error ? exception.stack : undefined);

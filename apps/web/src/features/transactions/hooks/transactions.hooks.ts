@@ -1,5 +1,4 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../../../shared/http/api-error';
 import { useToast } from '../../../shared/ui/toast';
 import {
@@ -20,8 +19,6 @@ export function useTransactions(filters: TransactionFilters) {
     queryKey: transactionKeys.list(filters),
     queryFn: ({ signal }) => getTransactions(filters, signal),
     placeholderData: keepPreviousData,
-    staleTime: 15_000,
-    retry: false,
   });
 }
 
@@ -30,47 +27,53 @@ export function useTransaction(id: string) {
     queryKey: transactionKeys.detail(id),
     queryFn: ({ signal }) => getTransaction(id, signal),
     staleTime: 10_000,
-    retry: false,
   });
 }
 
 export function useCreateTransaction() {
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
   const { notify } = useToast();
   return useMutation({
-    mutationFn: (input: CreateTransactionInput) => createTransaction(input),
+    mutationFn: ({ input, idempotencyKey }: { input: CreateTransactionInput; idempotencyKey: string }) =>
+      createTransaction(input, idempotencyKey),
     onSuccess: async (transaction) => {
-      queryClient.setQueryData(transactionKeys.detail(transaction.id), transaction);
-      await queryClient.invalidateQueries({ queryKey: transactionKeys.lists() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: transactionKeys.lists() }),
+        queryClient.invalidateQueries({ queryKey: transactionKeys.detail(transaction.id) }),
+      ]);
       notify('Transaction créée avec succès.', 'success');
-      await navigate(`/transactions/${transaction.id}`);
     },
   });
 }
 
-export function useDecideTransaction(id: string) {
+function useDecision(id: string, decision: 'approve' | 'reject') {
   const queryClient = useQueryClient();
   const { notify } = useToast();
   return useMutation({
-    mutationFn: ({ decision, reason }: { decision: 'approve' | 'reject'; reason?: string }) =>
-      decideTransaction(id, decision, reason),
+    mutationFn: (reason?: string) => decideTransaction(id, decision, reason),
     onSuccess: async (transaction) => {
       queryClient.setQueryData(transactionKeys.detail(id), transaction);
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: transactionKeys.detail(id) }),
         queryClient.invalidateQueries({ queryKey: transactionKeys.lists() }),
       ]);
-      notify('Décision enregistrée.', 'success');
+      notify(decision === 'approve' ? 'Transaction approuvée.' : 'Transaction rejetée.', 'success');
     },
     onError: async (error: unknown) => {
-      if (error instanceof ApiError && error.status === 409) {
-        await queryClient.invalidateQueries({ queryKey: transactionKeys.detail(id) });
-        await queryClient.invalidateQueries({ queryKey: transactionKeys.lists() });
-        notify('Cette transaction a déjà été traitée. Les informations ont été actualisées.', 'error');
-        return;
+      if (error instanceof ApiError && error.status === 409 && error.code === 'INVALID_STATUS_TRANSITION') {
+        await Promise.all([
+          queryClient.invalidateQueries({ queryKey: transactionKeys.detail(id) }),
+          queryClient.invalidateQueries({ queryKey: transactionKeys.lists() }),
+        ]);
       }
-      notify(error instanceof Error ? error.message : 'La décision a échoué.', 'error');
     },
   });
+}
+
+export function useApproveTransaction(id: string) {
+  return useDecision(id, 'approve');
+}
+
+export function useRejectTransaction(id: string) {
+  return useDecision(id, 'reject');
 }
