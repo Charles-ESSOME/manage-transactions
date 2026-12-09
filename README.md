@@ -20,11 +20,12 @@ Depuis la racine du dépôt :
 npm install
 cp .env.example .env && cp apps/web/.env.example apps/web/.env
 docker compose up -d db
-npm run test:e2e
-npm run migration:run && npm run dev
+npm run migration:run
+npm run seed
+npm run dev
 ```
 
-`test:e2e` crée `transactions_test` si elle est absente, applique ses migrations et lance les tests. Le rôle PostgreSQL doit avoir le droit `CREATEDB`. La dernière ligne applique les migrations à la base de développement, puis lance l’API et le web.
+`docker compose up -d db` démarre PostgreSQL 16 sur le port 5432 et crée la base, le rôle et le mot de passe attendus par le `DATABASE_URL` de `.env.example` ; attendez que le *healthcheck* passe (`docker compose ps` affiche `healthy`) avant la migration. `npm run seed` insère une soixantaine de transactions de démonstration et peut être rejoué sans créer de doublon.
 
 - Web : <http://127.0.0.1:5173>
 - API : <http://localhost:3000/api/v1>
@@ -50,7 +51,8 @@ Les exemples API sont dans `.env.example` à la racine. Celui du web est dans `a
 | `npm run build` | Construit l’API et le web. |
 | `npm run lint` | Vérifie le lint de l’API et du web. |
 | `npm run typecheck` | Lance `tsc --noEmit` pour l’API et le web. |
-| `npm test` | Lance les tests unitaires de l’API. |
+| `npm test` | Lance les tests unitaires de l’API (machine à états). |
+| `npm run test:web` | Lance les tests du frontend (Vitest et Testing Library). |
 | `npm run test:e2e` | Prépare la base `*_test`, applique les migrations et lance les tests e2e. |
 | `npm run migration:run` | Applique les migrations à `DATABASE_URL`. |
 | `npm run migration:revert` | Annule la dernière migration à `DATABASE_URL`. |
@@ -87,7 +89,9 @@ Les erreurs utilisent cette enveloppe :
 }
 ```
 
-Codes utilisés : `VALIDATION_ERROR` (400), `NOT_FOUND` (404), `INVALID_STATUS_TRANSITION` (409, avec `details.currentStatus`), `IDEMPOTENCY_KEY_REUSED` (422) et `INTERNAL_ERROR` (500, message générique).
+Codes utilisés : `VALIDATION_ERROR` (400, `details` liste `{ field, message }`), `NOT_FOUND` (404), `METHOD_NOT_ALLOWED` (405), `INVALID_STATUS_TRANSITION` (409, avec `details.currentStatus`), `PAYLOAD_TOO_LARGE` (413, corps au-delà de 64 ko), `IDEMPOTENCY_KEY_REUSED` (422), `RATE_LIMITED` (429, 120 requêtes par minute et par IP) et `INTERNAL_ERROR` (500, message générique).
+
+Chaque réponse d’erreur porte un `requestId`, également renvoyé en en-tête `x-request-id`. Un `x-request-id` fourni par le client est repris s’il est alphanumérique et d’au plus 64 caractères, régénéré sinon.
 
 Création :
 
@@ -173,19 +177,33 @@ Les tests e2e installent un déclencheur PostgreSQL qui force l’insertion d’
 ## Tests
 
 - `npm test` couvre les neuf paires de statuts de `canTransition`.
-- `npm run test:e2e` utilise une vraie base PostgreSQL `*_test` : décisions, validations, statuts interdits à la création, UUID invalides ou absents, idempotence, concurrence et rollback après échec injecté.
-- La base e2e est créée si nécessaire. Le rôle utilisé doit pouvoir créer une base ; ne pointez jamais `TEST_DATABASE_URL` vers une base de développement ou de production.
+- `npm run test:web` couvre la page de liste dans ses quatre états : chargement, erreur, aucune donnée et aucun résultat pour la recherche.
+- `npm run test:e2e` utilise une vraie base PostgreSQL `*_test` : décisions, validations, statuts interdits à la création, UUID invalides ou absents, pagination et recherche, idempotence, concurrence et rollback après échec injecté.
+
+`test:e2e` crée `transactions_test` si elle est absente, puis applique ses migrations. **Le rôle PostgreSQL doit avoir le droit `CREATEDB`** : c'est le cas du rôle créé par `docker compose`, mais pas forcément celui d'une installation PostgreSQL locale, auquel cas lancez `ALTER ROLE transactions CREATEDB;` en tant que superutilisateur. Ne pointez jamais `TEST_DATABASE_URL` vers une base de développement ou de production : le script refuse d'ailleurs toute URL dont le nom de base ne finit pas par `_test`.
 
 ## Compromis et limites
 
-- Pas d’authentification ni de rôles : les commandes de reviewer ne sont pas protégées.
+- Pas d’authentification ni de rôles : les commandes de reviewer ne sont pas protégées. L’historique
+  enregistre donc *quand* et *pourquoi* une décision a été prise, jamais *par qui* : la colonne acteur
+  arrivera avec l’authentification.
+- La limitation de débit est globale (120 requêtes par minute et par IP) et comptée en mémoire : elle
+  suppose un seul processus et une IP client fiable. Derrière un reverse proxy, il faudrait configurer `trust proxy`
+  et un store partagé (Redis).
+- La référence publique `TXN-…` est séquentielle : elle révèle le volume d’activité. Acceptable pour un
+  back-office interne, à dériver si elle devait être exposée publiquement.
 - La pagination par décalage devient coûteuse sur de très grands volumes ; une pagination par curseur serait préférable à grande échelle.
 - La recherche `ILIKE` n’a pas d’index trigram.
 - Aucune opération de compensation n’annule une transaction déjà approuvée.
 
 ## Pistes d’amélioration
 
-Authentification et rôle reviewer ; pagination par curseur ; index trigram ou recherche plein texte ; observabilité avec journaux structurés et métriques ; intégration continue.
+Authentification et rôle reviewer ; pagination par curseur ; index trigram ou recherche plein texte ;
+observabilité avec journaux structurés et métriques ; intégration continue.
+
+Dette assumée côté interface, hors du périmètre des 4 à 6 heures : la feuille de style n’est pas encore
+tokenisée de bout en bout (les couleurs sémantiques le sont, pas toutes les nuances de gris), les icônes
+sont des glyphes Unicode plutôt qu’un jeu vectoriel, et il n’y a pas de thème sombre.
 
 ## Usage de l’IA
 

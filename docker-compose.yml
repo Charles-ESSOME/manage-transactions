@@ -3,15 +3,15 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_DB: transactions
-      POSTGRES_USER: transactions
-      POSTGRES_PASSWORD: transactions
+      POSTGRES_DB: ${POSTGRES_DB:-transactions}
+      POSTGRES_USER: ${POSTGRES_USER:-transactions}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-transactions}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U transactions -d transactions"]
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-transactions} -d $${POSTGRES_DB:-transactions}"]
       interval: 5s
       timeout: 5s
       retries: 10

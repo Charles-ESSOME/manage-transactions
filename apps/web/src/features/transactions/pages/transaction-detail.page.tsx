@@ -3,23 +3,13 @@ import type { FormEvent, ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ApiError, errorMessage } from '../../../shared/http/api-error';
 import { ErrorPanel } from '../../../shared/ui/feedback';
-import { StatusBadge } from '../../../shared/ui/status-badge';
+import { TransactionStatusBadge } from '../components/transaction-status-badge';
 import { useToast } from '../../../shared/ui/toast';
 import { formatAmount, formatDate } from '../../../shared/utils/format';
-import { rejectionReasonSchema, type TransactionStatus } from '../schemas/transaction.schemas';
+import { rejectionReasonSchema } from '../schemas/transaction.schemas';
+import { statusLabels, typeLabels } from '../model/transaction.labels';
+import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
 import { useApproveTransaction, useRejectTransaction, useTransaction } from '../hooks/transactions.hooks';
-
-const statusLabels: Record<TransactionStatus, string> = {
-  PENDING: 'En attente',
-  APPROVED: 'Approuvée',
-  REJECTED: 'Rejetée',
-};
-
-function transactionTypeLabel(type: 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER'): string {
-  if (type === 'DEPOSIT') return 'Dépôt';
-  if (type === 'WITHDRAWAL') return 'Retrait';
-  return 'Transfert';
-}
 
 function DetailModal({ children, decisionOpen, processing, onCancelDecision }: { children: ReactNode; decisionOpen: boolean; processing: boolean; onCancelDecision: () => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -38,7 +28,7 @@ function DetailModal({ children, decisionOpen, processing, onCancelDecision }: {
     <dialog
       className="detail-modal"
       ref={dialogRef}
-      aria-label="Détail de la transaction"
+      aria-labelledby="detail-title"
       onCancel={(event) => {
         if (decisionOpen) {
           event.preventDefault();
@@ -73,6 +63,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
   const approveConfirmRef = useRef<HTMLButtonElement>(null);
   const reasonInputRef = useRef<HTMLTextAreaElement>(null);
   const transaction = transactionQuery.data;
+  useDocumentTitle(transaction?.reference);
   const isProcessing = approveMutation.isPending || rejectMutation.isPending;
 
   useEffect(() => {
@@ -181,12 +172,12 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
       <header className="detail-heading">
         <div>
           <div className="eyebrow">DÉTAIL DE L’OPÉRATION</div>
-          <h1>{transaction.reference}</h1>
+          <h1 id="detail-title">{transaction.reference}</h1>
           <p>Créée le {formatDate(transaction.createdAt)}</p>
         </div>
         <div className="detail-heading__status">
-          <StatusBadge status={transaction.status} />
-          <span className="type-chip">{transactionTypeLabel(transaction.type)}</span>
+          <TransactionStatusBadge status={transaction.status} />
+          <span className="type-chip">{typeLabels[transaction.type]}</span>
         </div>
       </header>
 
@@ -202,7 +193,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
           </div>
           <dl className="detail-grid">
             <div><dt>Contrepartie</dt><dd>{transaction.counterparty}</dd></div>
-            <div><dt>Type d’opération</dt><dd>{transactionTypeLabel(transaction.type)}</dd></div>
+            <div><dt>Type d’opération</dt><dd>{typeLabels[transaction.type]}</dd></div>
             <div><dt>Statut</dt><dd>{statusLabels[transaction.status]}</dd></div>
             <div><dt>Date de création</dt><dd>{formatDate(transaction.createdAt)}</dd></div>
             <div><dt>Dernière mise à jour</dt><dd>{formatDate(transaction.updatedAt)}</dd></div>

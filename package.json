@@ -15,7 +15,8 @@
     "test:e2e": "npm --workspace apps/api run test:e2e",
     "migration:run": "npm --workspace apps/api run migration:run",
     "migration:revert": "npm --workspace apps/api run migration:revert",
-    "seed": "npm --workspace apps/api run seed"
+    "seed": "npm --workspace apps/api run seed",
+    "test:web": "npm --workspace apps/web run test"
   },
   "keywords": [],
   "author": "",

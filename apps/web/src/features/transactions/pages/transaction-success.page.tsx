@@ -2,6 +2,8 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { formatAmount } from '../../../shared/utils/format';
 import { useTransaction } from '../hooks/transactions.hooks';
 import type { Currency, TransactionType } from '../schemas/transaction.schemas';
+import { typeLabels } from '../model/transaction.labels';
+import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
 
 type SuccessDraft = {
   amount: string;
@@ -11,12 +13,6 @@ type SuccessDraft = {
 };
 
 type SuccessLocationState = { draft?: SuccessDraft } | null;
-
-function transactionTypeLabel(type: TransactionType): string {
-  if (type === 'DEPOSIT') return 'Dépôt';
-  if (type === 'WITHDRAWAL') return 'Retrait';
-  return 'Transfert';
-}
 
 export function TransactionSuccessPage() {
   const { id = '' } = useParams();
@@ -29,6 +25,7 @@ export function TransactionSuccessPage() {
   const currency = transaction?.currency ?? draft?.currency;
   const counterparty = transaction?.counterparty ?? draft?.counterparty;
   const type = transaction?.type ?? draft?.type;
+  useDocumentTitle('Transaction enregistrée');
 
   return (
     <section className="success-page panel" aria-labelledby="success-title" aria-live="polite">
@@ -47,7 +44,7 @@ export function TransactionSuccessPage() {
           <span>Montant</span>
           <strong>{formatAmount(amount, currency)}</strong>
           {counterparty && <small>{counterparty}</small>}
-          {type && <span className="type-chip">{transactionTypeLabel(type)}</span>}
+          {type && <span className="type-chip">{typeLabels[type]}</span>}
         </div>
       )}
 

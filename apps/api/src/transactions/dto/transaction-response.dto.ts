@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { TransactionStatus, TransactionType, Currency } from '../transaction.enums';
 import { Transaction } from '../entities/transaction.entity';
 import { TransactionStatusHistory } from '../entities/transaction-status-history.entity';
@@ -44,4 +45,30 @@ export class TransactionResponseDto {
     if (includeHistory) result.history = (entity.history ?? []).map(TransactionHistoryResponseDto.fromEntity);
     return result;
   }
+}
+
+export type PaginationMeta = { page: number; limit: number; total: number; totalPages: number };
+
+export class PaginationMetaDto implements PaginationMeta {
+  @ApiProperty() page!: number;
+  @ApiProperty() limit!: number;
+  @ApiProperty() total!: number;
+  @ApiProperty() totalPages!: number;
+}
+
+export class TransactionPageDto {
+  @ApiProperty({ type: [TransactionResponseDto] }) data!: TransactionResponseDto[];
+  @ApiProperty({ type: PaginationMetaDto }) meta!: PaginationMetaDto;
+}
+
+export class ApiErrorBodyDto {
+  @ApiProperty({ example: "VALIDATION_ERROR" }) code!: string;
+  @ApiProperty({ example: "La requete est invalide." }) message!: string;
+  @ApiPropertyOptional({ nullable: true, description: "Liste de { field, message } en 400, objet libre sinon." })
+  details!: unknown;
+  @ApiProperty({ example: "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f" }) requestId!: string;
+}
+
+export class ApiErrorDto {
+  @ApiProperty({ type: ApiErrorBodyDto }) error!: ApiErrorBodyDto;
 }

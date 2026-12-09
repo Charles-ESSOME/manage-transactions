@@ -1,14 +1,23 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
-import { type TransactionStatus, transactionStatuses } from '../schemas/transaction.schemas';
+import {
+  transactionStatuses, transactionTypes,
+  type TransactionStatus, type TransactionType,
+} from '../schemas/transaction.schemas';
+import { statusFilterOptions, statusLabels, typeFilterOptions, typeGlyphs, typeLabels } from '../model/transaction.labels';
 import { TransactionStatusBadge } from '../components/transaction-status-badge';
 import { useTransactions } from '../hooks/transactions.hooks';
 import { ApiError } from '../../../shared/http/api-error';
 import { ErrorPanel, SkeletonRows } from '../../../shared/ui/feedback';
 import { SelectField } from '../../../shared/ui/select-field';
+import { useMediaQuery } from '../../../shared/hooks/use-media-query';
+import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
 import { formatAmount, formatDate } from '../../../shared/utils/format';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 20;
+const SEARCH_DEBOUNCE_MS = 300;
+/** Doit rester aligné sur la bascule `@media (min-width: 900px)` de la feuille de style. */
+const TABLE_BREAKPOINT = '(min-width: 900px)';
 
 function positiveInteger(value: string | null, fallback: number): number {
   if (!value || !/^\d+$/.test(value)) return fallback;
@@ -20,49 +29,48 @@ function parseStatus(value: string | null): TransactionStatus | '' {
   return transactionStatuses.find((status) => status === value) ?? '';
 }
 
-const statusLabels: Record<TransactionStatus, string> = {
-  PENDING: 'En attente',
-  APPROVED: 'Approuvée',
-  REJECTED: 'Rejetée',
-};
-const statusOptions = [
-  { value: '', label: 'Tous les statuts' },
-  ...transactionStatuses.map((value) => ({ value, label: statusLabels[value] })),
-];
+function parseType(value: string | null): TransactionType | '' {
+  return transactionTypes.find((type) => type === value) ?? '';
+}
 
 export function TransactionsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
+  const showTable = useMediaQuery(TABLE_BREAKPOINT);
   const page = positiveInteger(searchParams.get('page'), 1);
   const q = searchParams.get('q') ?? '';
   const status = parseStatus(searchParams.get('status'));
+  const type = parseType(searchParams.get('type'));
   const [searchValue, setSearchValue] = useState(q);
-  const transactions = useTransactions({ page, limit: PAGE_SIZE, q, status });
+  const transactions = useTransactions({ page, limit: PAGE_SIZE, q, status, type });
   const data = transactions.data;
-  const hasFilters = Boolean(q.trim() || status);
+  const hasFilters = Boolean(q.trim() || status || type);
 
+  // La liste est l'écran racine : son titre est celui de l'application, sans préfixe redondant.
+  useDocumentTitle();
   useEffect(() => setSearchValue(q), [q]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
       const normalized = searchValue.trim();
       if (normalized === q) return;
+      // `replace` : sans lui, chaque frappe empile une entrée et rend le bouton Précédent inutilisable.
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
         if (normalized) next.set('q', normalized);
         else next.delete('q');
         next.delete('page');
         return next;
-      });
-    }, 300);
+      }, { replace: true });
+    }, SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
   }, [q, searchValue, setSearchParams]);
 
-  function changeStatus(value: string): void {
+  function updateFilter(key: 'status' | 'type', value: string): void {
     setSearchParams((current) => {
       const next = new URLSearchParams(current);
-      if (value) next.set('status', value);
-      else next.delete('status');
+      if (value) next.set(key, value);
+      else next.delete(key);
       next.delete('page');
       return next;
     });
@@ -83,19 +91,28 @@ export function TransactionsPage() {
   }
 
   const totalPages = Math.max(data?.meta.totalPages ?? 1, 1);
-  const emptyMessage = q.trim()
-    ? `Aucun résultat pour « ${q.trim()} ».`
+  const total = data?.meta.total ?? 0;
+  // Une page au-delà de la dernière renvoie une liste vide : ce n'est ni un registre vide,
+  // ni une recherche sans résultat, et l'état vide générique mentirait.
+  const beyondLastPage = Boolean(data) && data!.data.length === 0 && total > 0;
+
+  const emptyTitle = q.trim()
+    ? `Aucun résultat pour « ${q.trim()} »`
     : status
-      ? `Aucune transaction « ${statusLabels[status]} ».`
-      : 'Aucune transaction.';
+      ? `Aucune transaction « ${statusLabels[status]} »`
+      : type
+        ? `Aucune transaction de type « ${typeLabels[type]} »`
+        : 'Aucune transaction';
+
+  const rows = data?.data ?? [];
 
   return (
     <div className="page-stack">
       <header className="page-heading">
         <div className="page-heading__copy">
-          <div className="eyebrow">VOTRE ESPACE EJARA</div>
-          <h1>Bonjour 👋</h1>
-          <p>Voici les mouvements de votre compte.</p>
+          <div className="eyebrow">CONSOLE OPÉRATIONS</div>
+          <h1>File de validation</h1>
+          <p>{total} opération{total === 1 ? '' : 's'} au registre des transactions.</p>
         </div>
         <Link className="button button--primary new-transaction" to="/transactions/new">
           <span aria-hidden="true">＋</span> Nouvelle opération
@@ -105,10 +122,10 @@ export function TransactionsPage() {
       <section className="panel transactions-panel" aria-labelledby="transactions-heading">
         <div className="panel__heading">
           <div>
-            <h2 id="transactions-heading">Vos transactions</h2>
-            <p>Consultez les mouvements récents de votre compte.</p>
+            <h2 id="transactions-heading">Transactions</h2>
+            <p>Recherchez, filtrez, puis ouvrez une opération pour l’approuver ou la rejeter.</p>
           </div>
-          {data && <span className="count-pill">{data.meta.total} résultat{data.meta.total === 1 ? '' : 's'}</span>}
+          {data && <span className="count-pill">{total} résultat{total === 1 ? '' : 's'}</span>}
         </div>
 
         <div className="toolbar">
@@ -135,8 +152,17 @@ export function TransactionsPage() {
             labelClassName="sr-only"
             className="select-field--toolbar"
             value={status}
-            options={statusOptions}
-            onChange={changeStatus}
+            options={statusFilterOptions}
+            onChange={(value) => updateFilter('status', value)}
+          />
+          <SelectField
+            id="transaction-type"
+            label="Filtrer par type"
+            labelClassName="sr-only"
+            className="select-field--toolbar"
+            value={type}
+            options={typeFilterOptions}
+            onChange={(value) => updateFilter('type', value)}
           />
         </div>
 
@@ -155,41 +181,14 @@ export function TransactionsPage() {
           </div>
         )}
 
-        {!transactions.isError && data && data.data.length > 0 && (
-          <ul className={`transaction-cards${transactions.isPlaceholderData ? ' transaction-cards--updating' : ''}`} aria-label="Transactions" aria-busy={transactions.isFetching}>
-            {data.data.map((transaction, index) => (
-              <li key={transaction.id}>
-                <Link className="transaction-card" state={{ backgroundLocation: location }} to={`/transactions/${transaction.id}`}>
-                  <span className={`transaction-card__icon transaction-card__icon--${transaction.type.toLowerCase()}`} aria-hidden="true">
-                    {transaction.type === 'DEPOSIT' ? '↓' : transaction.type === 'WITHDRAWAL' ? '↑' : '↗'}
-                  </span>
-                  <span className="transaction-card__body">
-                    <span className="transaction-card__meta">
-                      <span>N° {((page - 1) * PAGE_SIZE) + index + 1}</span>
-                      <span>{transaction.reference}</span>
-                    </span>
-                    <span className="transaction-card__first-line">
-                      <strong>{transaction.counterparty}</strong>
-                      <b>{formatAmount(transaction.amount, transaction.currency)}</b>
-                    </span>
-                    <span className="transaction-card__second-line">
-                      <span>{transaction.type === 'DEPOSIT' ? 'Dépôt' : transaction.type === 'WITHDRAWAL' ? 'Retrait' : 'Transfert'} · {formatDate(transaction.createdAt)}</span>
-                      <span className="transaction-card__arrow" aria-hidden="true">›</span>
-                    </span>
-                    <span className="transaction-card__status"><TransactionStatusBadge status={transaction.status} /></span>
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {!transactions.isError && data && data.data.length > 0 && (
+        {!transactions.isError && data && rows.length > 0 && (showTable ? (
           <div className={`table-wrap${transactions.isPlaceholderData ? ' table-wrap--updating' : ''}`} aria-busy={transactions.isFetching}>
             <table className="transaction-table">
+              <caption className="sr-only">
+                Transactions, page {page} sur {totalPages}, triées de la plus récente à la plus ancienne.
+              </caption>
               <thead>
                 <tr>
-                  <th scope="col">N°</th>
                   <th scope="col">Référence</th>
                   <th scope="col">Date</th>
                   <th scope="col">Type</th>
@@ -200,12 +199,11 @@ export function TransactionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {data.data.map((transaction, index) => (
+                {rows.map((transaction) => (
                   <tr key={transaction.id}>
-                    <td className="row-number">{((page - 1) * PAGE_SIZE) + index + 1}</td>
                     <td><Link className="reference-link" state={{ backgroundLocation: location }} to={`/transactions/${transaction.id}`}>{transaction.reference}</Link></td>
                     <td className="muted-cell">{formatDate(transaction.createdAt)}</td>
-                    <td><span className="type-chip">{transaction.type === 'DEPOSIT' ? 'Dépôt' : transaction.type === 'WITHDRAWAL' ? 'Retrait' : 'Transfert'}</span></td>
+                    <td><span className="type-chip">{typeLabels[transaction.type]}</span></td>
                     <td className="counterparty-cell">{transaction.counterparty}</td>
                     <td className="align-right amount-cell">{formatAmount(transaction.amount, transaction.currency)}</td>
                     <td><TransactionStatusBadge status={transaction.status} /></td>
@@ -215,25 +213,59 @@ export function TransactionsPage() {
               </tbody>
             </table>
           </div>
-        )}
+        ) : (
+          <ul className={`transaction-cards${transactions.isPlaceholderData ? ' transaction-cards--updating' : ''}`} aria-label="Transactions" aria-busy={transactions.isFetching}>
+            {rows.map((transaction) => (
+              <li key={transaction.id}>
+                <Link className="transaction-card" state={{ backgroundLocation: location }} to={`/transactions/${transaction.id}`}>
+                  <span className={`transaction-card__icon transaction-card__icon--${transaction.type.toLowerCase()}`} aria-hidden="true">
+                    {typeGlyphs[transaction.type]}
+                  </span>
+                  <span className="transaction-card__body">
+                    <span className="transaction-card__meta">
+                      <span>{transaction.reference}</span>
+                    </span>
+                    <span className="transaction-card__first-line">
+                      <strong>{transaction.counterparty}</strong>
+                      <b>{formatAmount(transaction.amount, transaction.currency)}</b>
+                    </span>
+                    <span className="transaction-card__second-line">
+                      <span>{typeLabels[transaction.type]} · {formatDate(transaction.createdAt)}</span>
+                      <span className="transaction-card__arrow" aria-hidden="true">›</span>
+                    </span>
+                    <span className="transaction-card__status"><TransactionStatusBadge status={transaction.status} /></span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ))}
 
-        {!transactions.isError && data && data.data.length === 0 && (
+        {!transactions.isError && data && rows.length === 0 && (
           <div className="empty-state">
             <span className="empty-state__icon" aria-hidden="true">⌁</span>
-            <h2>{hasFilters ? emptyMessage : 'Aucune transaction'}</h2>
-            <p>{hasFilters ? 'Essayez une autre recherche ou modifiez le filtre.' : 'Les opérations enregistrées apparaîtront ici.'}</p>
-            {hasFilters
-              ? <button className="button button--secondary" type="button" onClick={resetFilters}>Réinitialiser les filtres</button>
-              : <Link className="button button--primary" to="/transactions/new">Nouvelle transaction</Link>}
+            <h2>{beyondLastPage ? 'Cette page n’existe plus' : emptyTitle}</h2>
+            <p>
+              {beyondLastPage
+                ? `Le registre ne compte que ${totalPages} page${totalPages === 1 ? '' : 's'} pour cette sélection.`
+                : hasFilters
+                  ? 'Essayez une autre recherche ou modifiez les filtres.'
+                  : 'Les opérations enregistrées apparaîtront ici.'}
+            </p>
+            {beyondLastPage
+              ? <button className="button button--primary" type="button" onClick={() => changePage(totalPages)}>Aller à la page {totalPages}</button>
+              : hasFilters
+                ? <button className="button button--secondary" type="button" onClick={resetFilters}>Réinitialiser les filtres</button>
+                : <Link className="button button--primary" to="/transactions/new">Nouvelle transaction</Link>}
           </div>
         )}
 
         {!transactions.isError && data && (
-          <nav className="pagination" aria-label="Pagination des transactions" aria-live="polite">
+          <nav className="pagination" aria-label="Pagination des transactions">
             <button className="button button--secondary pagination__button" type="button" onClick={() => changePage(page - 1)} disabled={page <= 1}>
               Précédent
             </button>
-            <span>Page <strong>{page}</strong> sur <strong>{totalPages}</strong>, {data.meta.total} résultat{data.meta.total === 1 ? '' : 's'}</span>
+            <span aria-live="polite">Page <strong>{page}</strong> sur <strong>{totalPages}</strong>, {total} résultat{total === 1 ? '' : 's'}</span>
             <button className="button button--secondary pagination__button" type="button" onClick={() => changePage(page + 1)} disabled={page >= totalPages}>
               Suivant
             </button>

@@ -16,6 +16,10 @@ type TransactionBody = {
   history: Array<{ toStatus: string; reason: string | null }>;
 };
 type CreatedTransactionBody = { id: string };
+type TransactionListBody = {
+  data: Array<{ reference: string; status: string }>;
+  meta: { page: number; limit: number; total: number; totalPages: number };
+};
 
 describe('Transaction decisions (e2e)', () => {
   let app: INestApplication;
@@ -201,13 +205,88 @@ describe('Transaction decisions (e2e)', () => {
     })).toBe(1);
   });
 
+  describe('liste, pagination et recherche', () => {
+    async function seedRows(): Promise<void> {
+      await createTransaction({ counterparty: 'Orange Money', description: 'Dépôt agence Akwa' });
+      await createTransaction({ counterparty: 'MTN MoMo', description: 'Remise de 100% sur le_code' });
+      await createTransaction({ counterparty: 'Société Étoile', type: 'WITHDRAWAL', currency: 'EUR' });
+      await createTransaction({ counterparty: "L'Association", type: 'TRANSFER', currency: 'XOF' });
+    }
+
+    it('renvoie des métadonnées de pagination cohérentes et un tri stable', async () => {
+      await seedRows();
+
+      const first = await request(app.getHttpServer()).get('/api/v1/transactions?page=1&limit=2').expect(200);
+      const body = first.body as TransactionListBody;
+      expect(body.meta).toEqual({ page: 1, limit: 2, total: 4, totalPages: 2 });
+      expect(body.data).toHaveLength(2);
+
+      const second = await request(app.getHttpServer()).get('/api/v1/transactions?page=2&limit=2').expect(200);
+      const secondBody = second.body as TransactionListBody;
+      // Tri `created_at DESC, id DESC` : aucune référence ne doit apparaître sur les deux pages.
+      const references = [...body.data, ...secondBody.data].map((row) => row.reference);
+      expect(new Set(references).size).toBe(4);
+    });
+
+    it('renvoie une liste vide, et non une erreur, au-delà de la dernière page', async () => {
+      await seedRows();
+      const response = await request(app.getHttpServer()).get('/api/v1/transactions?page=99').expect(200);
+      const body = response.body as TransactionListBody;
+      expect(body.data).toEqual([]);
+      expect(body.meta.total).toBe(4);
+    });
+
+    it('cherche le caractère % littéralement au lieu de le traiter comme un joker', async () => {
+      await seedRows();
+
+      const litteral = await request(app.getHttpServer()).get('/api/v1/transactions?q=100%25').expect(200);
+      expect((litteral.body as TransactionListBody).meta.total).toBe(1);
+
+      // `_` est aussi un joker SQL : « le_code » doit matcher, « leXcode » non.
+      const underscore = await request(app.getHttpServer()).get('/api/v1/transactions?q=le_code').expect(200);
+      expect((underscore.body as TransactionListBody).meta.total).toBe(1);
+      const wildcard = await request(app.getHttpServer()).get('/api/v1/transactions?q=leXcode').expect(200);
+      expect((wildcard.body as TransactionListBody).meta.total).toBe(0);
+    });
+
+    it('combine recherche et filtres, et fait porter le total sur les filtres', async () => {
+      await seedRows();
+      const id = await createTransaction({ counterparty: 'Orange Money', type: 'WITHDRAWAL' });
+      await request(app.getHttpServer()).post(`/api/v1/transactions/${id}/approve`).expect(200);
+
+      const filtre = await request(app.getHttpServer())
+        .get('/api/v1/transactions?q=Orange&type=WITHDRAWAL&status=APPROVED').expect(200);
+      const body = filtre.body as TransactionListBody;
+      expect(body.meta.total).toBe(1);
+      expect(body.data[0]?.status).toBe('APPROVED');
+    });
+
+    it('borne les paramètres de pagination et de recherche au lieu de renvoyer un 500', async () => {
+      for (const query of ['page=0', 'page=1e20', 'page=abc', 'limit=0', 'limit=101', `q=${'a'.repeat(101)}`]) {
+        const response = await request(app.getHttpServer()).get(`/api/v1/transactions?${query}`).expect(400);
+        expect(response.body.error.code).toBe('VALIDATION_ERROR');
+      }
+    });
+
+    it('nomme le champ fautif dans les détails de validation', async () => {
+      const response = await request(app.getHttpServer())
+        .post('/api/v1/transactions')
+        .send({ type: 'DEPOSIT', amount: '1', currency: 'XAF', counterparty: 'Test', status: 'APPROVED' })
+        .expect(400);
+      // Le champ était auparavant deviné en découpant le message : on obtenait « property ».
+      expect(response.body.error.details).toContainEqual(
+        expect.objectContaining({ field: 'status' }),
+      );
+    });
+  });
+
   it('rolls a failed decision and its history insert back', async () => {
     const id = await createTransaction();
     await installFailingHistoryTrigger();
 
     const response = await request(app.getHttpServer()).post(`/api/v1/transactions/${id}/approve`).expect(500);
     expect(response.body.error).toMatchObject({
-      code: 'INTERNAL_ERROR', message: 'An unexpected error occurred',
+      code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.',
     });
 
     await database.query('DROP TRIGGER IF EXISTS test_fail_history ON transaction_status_history');
@@ -227,7 +306,7 @@ describe('Transaction decisions (e2e)', () => {
       .send({ type: 'DEPOSIT', amount: '1', currency: 'XAF', counterparty: 'Test partner' })
       .expect(500);
     expect(response.body.error).toMatchObject({
-      code: 'INTERNAL_ERROR', message: 'An unexpected error occurred',
+      code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.',
     });
     expect(await database.getRepository(Transaction).count()).toBe(beforeCount);
   });

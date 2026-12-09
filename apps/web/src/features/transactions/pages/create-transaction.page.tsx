@@ -11,17 +11,17 @@ import {
   type CreateTransactionInput,
 } from '../schemas/transaction.schemas';
 import { useCreateTransaction } from '../hooks/transactions.hooks';
+import { typeLabels } from '../model/transaction.labels';
+import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
 import { SelectField } from '../../../shared/ui/select-field';
 
 type TransactionField = keyof CreateTransactionInput;
 const transactionFields = new Set<TransactionField>(['type', 'amount', 'currency', 'counterparty', 'description']);
-const typeOptions = transactionTypes.map((type) => ({
-  value: type,
-  label: type === 'DEPOSIT' ? 'Dépôt' : type === 'WITHDRAWAL' ? 'Retrait' : 'Transfert',
-}));
+const typeOptions = transactionTypes.map((type) => ({ value: type, label: typeLabels[type] }));
 const currencyOptions = currencies.map((currency) => ({ value: currency, label: currency }));
 
 export function CreateTransactionPage() {
+  useDocumentTitle('Nouvelle transaction');
   const mutation = useCreateTransaction();
   const navigate = useNavigate();
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
@@ -67,7 +67,7 @@ export function CreateTransactionPage() {
         <div>
           <div className="eyebrow">NOUVELLE OPÉRATION</div>
           <h1>Créer une transaction</h1>
-          <p>Ajoutez un mouvement au registre de votre compte.</p>
+          <p>Enregistrez une opération. Elle entrera en attente de validation.</p>
         </div>
       </header>
 
