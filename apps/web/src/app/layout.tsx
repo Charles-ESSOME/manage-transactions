@@ -1,8 +1,11 @@
 import { Fragment } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
-import { PlusCircleIcon, ShieldIcon, TransactionsIcon } from '../shared/ui/icons';
+import { PlusCircleIcon, ShieldIcon, TransactionsIcon, UsersIcon } from '../shared/ui/icons';
 
 function resolveBreadcrumb(pathname: string): string[] {
+  if (pathname.startsWith('/beneficiaries')) {
+    return ['Espace de travail', 'Bénéficiaires'];
+  }
   if (pathname === '/transactions/new') {
     return ['Espace de travail', 'Transactions', 'Nouvelle opération'];
   }
@@ -19,7 +22,8 @@ export function AppLayout() {
   const { pathname } = useLocation();
   const crumbs = resolveBreadcrumb(pathname);
   const isNewRoute = pathname === '/transactions/new';
-  const isTransactionsRoute = pathname === '/' || (!isNewRoute && pathname.startsWith('/transactions'));
+  const isBeneficiariesRoute = pathname.startsWith('/beneficiaries');
+  const isTransactionsRoute = pathname === '/' || (!isNewRoute && !isBeneficiariesRoute && pathname.startsWith('/transactions'));
 
   return (
     <div className="app-shell">
@@ -40,6 +44,13 @@ export function AppLayout() {
           >
             <TransactionsIcon className="nav-link__icon" size={18} />
             <span>Transactions</span>
+          </NavLink>
+          <NavLink
+            className={`nav-link${isBeneficiariesRoute ? ' nav-link--active' : ''}`}
+            to="/beneficiaries"
+          >
+            <UsersIcon className="nav-link__icon" size={18} />
+            <span>Bénéficiaires</span>
           </NavLink>
           <NavLink
             className={`nav-link nav-link--secondary${isNewRoute ? ' nav-link--active' : ''}`}

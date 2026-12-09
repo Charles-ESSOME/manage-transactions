@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { beneficiaryChannelSchema } from '../../beneficiaries/schemas/beneficiary.schemas';
 
 export const transactionTypes = ['DEPOSIT', 'WITHDRAWAL', 'TRANSFER'] as const;
 export const transactionStatuses = ['PENDING', 'APPROVED', 'REJECTED'] as const;
@@ -6,6 +7,14 @@ export const currencies = ['XAF', 'XOF', 'EUR', 'USD'] as const;
 export const transactionTypeSchema = z.enum(transactionTypes);
 export const transactionStatusSchema = z.enum(transactionStatuses);
 export const currencySchema = z.enum(currencies);
+
+export const transactionBeneficiarySummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  channel: beneficiaryChannelSchema,
+  accountNumber: z.string(),
+  provider: z.string().nullable(),
+});
 
 export const transactionHistorySchema = z.object({
   id: z.string(),
@@ -22,6 +31,8 @@ export const transactionSchema = z.object({
   amount: z.string(),
   currency: currencySchema,
   counterparty: z.string(),
+  beneficiaryId: z.string().nullable().optional(),
+  beneficiary: transactionBeneficiarySummarySchema.nullable().optional(),
   description: z.string().nullable(),
   status: transactionStatusSchema,
   rejectionReason: z.string().nullable(),
@@ -49,6 +60,7 @@ export const createTransactionSchema = z.object({
     .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Saisissez un montant avec deux décimales au maximum.')
     .refine((value) => /^\d/.test(value) && BigInt(value.replace('.', '')) > 0n, 'Le montant doit être supérieur à zéro.'),
   currency: currencySchema,
+  beneficiaryId: z.string().uuid().optional(),
   counterparty: z.string().trim().min(2, 'Saisissez au moins 2 caractères.').max(100, '100 caractères maximum.'),
   description: z.string().max(255, '255 caractères maximum.').optional().or(z.literal('')),
 }).strict();

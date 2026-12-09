@@ -48,11 +48,15 @@ export async function getTransaction(id: string, signal?: AbortSignal): Promise<
 }
 
 export async function createTransaction(input: CreateTransactionInput, idempotencyKey: string): Promise<CreatedTransaction> {
-  const { description, ...rest } = createTransactionSchema.parse(input);
+  const { description, beneficiaryId, ...rest } = createTransactionSchema.parse(input);
   const result: unknown = await apiRequest('/transactions', {
     method: 'POST',
     headers: { 'Idempotency-Key': idempotencyKey },
-    body: { ...rest, ...(description?.trim() ? { description: description.trim() } : {}) },
+    body: {
+      ...rest,
+      ...(beneficiaryId ? { beneficiaryId } : {}),
+      ...(description?.trim() ? { description: description.trim() } : {}),
+    },
   });
   return parseApiPayload(createdTransactionSchema, result);
 }

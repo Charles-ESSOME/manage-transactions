@@ -5,6 +5,7 @@ import { TransactionsPage } from '../features/transactions/pages/transactions.pa
 import { TransactionDetailPage } from '../features/transactions/pages/transaction-detail.page';
 import { CreateTransactionPage } from '../features/transactions/pages/create-transaction.page';
 import { TransactionSuccessPage } from '../features/transactions/pages/transaction-success.page';
+import { BeneficiariesPage } from '../features/beneficiaries/pages/beneficiaries.page';
 
 function NotFoundPage() {
   return (
@@ -31,6 +32,7 @@ function RoutedApp() {
           <Route path="/transactions/new" element={<CreateTransactionPage />} />
           <Route path="/transactions/success/:id" element={<TransactionSuccessPage />} />
           <Route path="/transactions/:id" element={<TransactionDetailPage />} />
+          <Route path="/beneficiaries" element={<BeneficiariesPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>

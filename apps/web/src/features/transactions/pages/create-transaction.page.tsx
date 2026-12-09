@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import type { SubmitHandler } from 'react-hook-form';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { ApiError } from '../../../shared/http/api-error';
 import {
   createTransactionSchema,
@@ -15,23 +15,38 @@ import { typeLabels } from '../model/transaction.labels';
 import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
 import { ArrowLeftIcon, InfoIcon } from '../../../shared/ui/icons';
 import { SelectField } from '../../../shared/ui/select-field';
+import { BeneficiaryCombobox } from '../../beneficiaries/components/beneficiary-combobox';
+import { useBeneficiary } from '../../beneficiaries/hooks/beneficiaries.hooks';
+import type { Beneficiary } from '../../beneficiaries/schemas/beneficiary.schemas';
 
 type TransactionField = keyof CreateTransactionInput;
-const transactionFields = new Set<TransactionField>(['type', 'amount', 'currency', 'counterparty', 'description']);
+const transactionFields = new Set<TransactionField>(['type', 'amount', 'currency', 'beneficiaryId', 'counterparty', 'description']);
 const typeOptions = transactionTypes.map((type) => ({ value: type, label: typeLabels[type] }));
 const currencyOptions = currencies.map((currency) => ({ value: currency, label: currency }));
 
 export function CreateTransactionPage() {
   useDocumentTitle('Nouvelle transaction');
+  const [searchParams] = useSearchParams();
+  const preselectedBeneficiaryId = searchParams.get('beneficiaryId') ?? '';
+  const preselectedQuery = useBeneficiary(preselectedBeneficiaryId);
   const mutation = useCreateTransaction();
   const navigate = useNavigate();
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const [globalError, setGlobalError] = useState('');
+  const [selectedBeneficiary, setSelectedBeneficiary] = useState<Beneficiary | null>(null);
   const form = useForm<CreateTransactionInput>({
     resolver: zodResolver(createTransactionSchema),
-    defaultValues: { type: 'DEPOSIT', amount: '', currency: 'XAF', counterparty: '', description: '' },
+    defaultValues: { type: 'DEPOSIT', amount: '', currency: 'XAF', beneficiaryId: undefined, counterparty: '', description: '' },
     mode: 'onBlur',
   });
+
+  useEffect(() => {
+    const loaded = preselectedQuery.data;
+    if (!loaded || selectedBeneficiary?.id === loaded.id) return;
+    setSelectedBeneficiary(loaded);
+    form.setValue('beneficiaryId', loaded.id, { shouldValidate: true });
+    form.setValue('counterparty', loaded.name, { shouldValidate: true });
+  }, [form, preselectedQuery.data, selectedBeneficiary?.id]);
 
   const submit: SubmitHandler<CreateTransactionInput> = (values) => {
     setGlobalError('');
@@ -82,7 +97,7 @@ export function CreateTransactionPage() {
           <div><h2>Détails de la transaction</h2><p>Complétez les informations de l’opération.</p></div>
         </div>
 
-        <div className="form-grid">
+        <div className="form-grid form-grid--transaction">
           <div className="field">
             <Controller
               control={form.control}
@@ -122,11 +137,35 @@ export function CreateTransactionPage() {
             </span>
           </div>
 
-          <div className="field">
-            <label htmlFor="counterparty">Contrepartie <span aria-hidden="true">*</span></label>
-            <input id="counterparty" type="text" autoComplete="off" maxLength={100} placeholder="Nom du bénéficiaire ou de l’émetteur" {...form.register('counterparty')} aria-invalid={Boolean(errors.counterparty)} aria-describedby={errors.counterparty ? 'counterparty-error' : 'counterparty-help'} />
+          <div className="field form-grid__wide">
+            <label htmlFor="counterparty">Bénéficiaire / Contrepartie <span aria-hidden="true">*</span></label>
+            <Controller
+              control={form.control}
+              name="counterparty"
+              render={({ field }) => (
+                <BeneficiaryCombobox
+                  id="counterparty"
+                  value={field.value}
+                  selectedBeneficiary={selectedBeneficiary}
+                  invalid={Boolean(errors.counterparty)}
+                  describedBy={errors.counterparty ? 'counterparty-error' : 'counterparty-help'}
+                  onChangeText={(text) => {
+                    field.onChange(text);
+                    form.clearErrors('counterparty');
+                  }}
+                  onSelectBeneficiary={(beneficiary) => {
+                    setSelectedBeneficiary(beneficiary);
+                    form.setValue('beneficiaryId', beneficiary?.id, { shouldValidate: true });
+                    if (beneficiary) {
+                      form.setValue('counterparty', beneficiary.name, { shouldValidate: true });
+                      form.clearErrors('counterparty');
+                    }
+                  }}
+                />
+              )}
+            />
             <span className={errors.counterparty ? 'field-error' : 'field-hint'} id={errors.counterparty ? 'counterparty-error' : 'counterparty-help'}>
-              {errors.counterparty?.message ?? '2 à 100 caractères.'}
+              {errors.counterparty?.message ?? 'Sélectionnez ou créez un bénéficiaire directement dans le champ.'}
             </span>
           </div>
 
