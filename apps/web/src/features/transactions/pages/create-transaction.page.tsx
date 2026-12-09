@@ -13,6 +13,7 @@ import {
 import { useCreateTransaction } from '../hooks/transactions.hooks';
 import { typeLabels } from '../model/transaction.labels';
 import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
+import { ArrowLeftIcon, InfoIcon } from '../../../shared/ui/icons';
 import { SelectField } from '../../../shared/ui/select-field';
 
 type TransactionField = keyof CreateTransactionInput;
@@ -61,15 +62,19 @@ export function CreateTransactionPage() {
   const { errors } = form.formState;
 
   return (
-    <div className="page-stack page-stack--narrow">
-      <Link className="back-link" to="/transactions"><span aria-hidden="true">←</span> Retour aux transactions</Link>
-      <header className="page-heading page-heading--compact">
-        <div>
-          <div className="eyebrow">NOUVELLE OPÉRATION</div>
-          <h1>Créer une transaction</h1>
-          <p>Enregistrez une opération. Elle entrera en attente de validation.</p>
-        </div>
-      </header>
+    <div className="page-stack page-stack--narrow page-stack--form">
+      <div className="form-page-header">
+        <Link className="back-link" to="/transactions">
+          <ArrowLeftIcon size={15} /> Retour aux transactions
+        </Link>
+        <header className="page-heading page-heading--compact">
+          <div>
+            <div className="eyebrow">NOUVELLE OPÉRATION</div>
+            <h1>Créer une transaction</h1>
+            <p>Enregistrez une opération. Elle entrera en attente de validation.</p>
+          </div>
+        </header>
+      </div>
 
       <form className="panel form-panel" onSubmit={form.handleSubmit(submit)} noValidate>
         <div className="form-section-heading">
@@ -96,7 +101,7 @@ export function CreateTransactionPage() {
             {errors.currency && <span className="field-error" id="currency-error">{errors.currency.message}</span>}
           </div>
 
-          <div className="field form-grid__wide">
+          <div className="field">
             <label htmlFor="amount">Montant <span aria-hidden="true">*</span></label>
             <div className="input-with-suffix">
               <input
@@ -106,7 +111,7 @@ export function CreateTransactionPage() {
                 autoComplete="off"
                 placeholder="0,00"
                 maxLength={15}
-                {...form.register('amount', { setValueAs: (value: unknown) => typeof value === 'string' ? value.replace(',', '.') : value })}
+                {...form.register('amount', { setValueAs: (value: unknown) => typeof value === 'string' ? value.trim().replace(',', '.') : value })}
                 aria-invalid={Boolean(errors.amount)}
                 aria-describedby={errors.amount ? 'amount-error' : 'amount-help'}
               />
@@ -117,15 +122,17 @@ export function CreateTransactionPage() {
             </span>
           </div>
 
-          <div className="field form-grid__wide">
+          <div className="field">
             <label htmlFor="counterparty">Contrepartie <span aria-hidden="true">*</span></label>
-            <input id="counterparty" type="text" autoComplete="off" maxLength={100} placeholder="Nom du bénéficiaire ou de l’émetteur" {...form.register('counterparty')} aria-invalid={Boolean(errors.counterparty)} aria-describedby={errors.counterparty ? 'counterparty-error' : undefined} />
-            {errors.counterparty && <span className="field-error" id="counterparty-error">{errors.counterparty.message}</span>}
+            <input id="counterparty" type="text" autoComplete="off" maxLength={100} placeholder="Nom du bénéficiaire ou de l’émetteur" {...form.register('counterparty')} aria-invalid={Boolean(errors.counterparty)} aria-describedby={errors.counterparty ? 'counterparty-error' : 'counterparty-help'} />
+            <span className={errors.counterparty ? 'field-error' : 'field-hint'} id={errors.counterparty ? 'counterparty-error' : 'counterparty-help'}>
+              {errors.counterparty?.message ?? '2 à 100 caractères.'}
+            </span>
           </div>
 
           <div className="field form-grid__wide">
             <label htmlFor="description">Description <span className="optional-label">Optionnel</span></label>
-            <textarea id="description" rows={3} maxLength={255} placeholder="Ajoutez une note pour faciliter le suivi…" {...form.register('description')} aria-invalid={Boolean(errors.description)} aria-describedby="description-help" />
+            <textarea id="description" rows={2} maxLength={255} placeholder="Ajoutez une note pour faciliter le suivi…" {...form.register('description')} aria-invalid={Boolean(errors.description)} aria-describedby="description-help" />
             <div className="field-footnote">
               <span className={errors.description ? 'field-error' : 'field-hint'} id="description-help">{errors.description?.message ?? '255 caractères maximum.'}</span>
               <span className="field-hint">{form.watch('description')?.length ?? 0}/255</span>
@@ -133,7 +140,10 @@ export function CreateTransactionPage() {
           </div>
         </div>
 
-        <div className="form-notice"><span aria-hidden="true">ⓘ</span><p>La transaction sera ajoutée <strong>en attente</strong> et pourra être approuvée ou rejetée ensuite.</p></div>
+        <div className="form-notice">
+          <span aria-hidden="true"><InfoIcon size={16} /></span>
+          <p>La transaction sera ajoutée <strong>en attente</strong> et pourra être approuvée ou rejetée ensuite.</p>
+        </div>
         <div className="form-global-message" role="status" aria-live="polite">{globalError}</div>
         <div className="form-actions">
           <Link className="button button--secondary" to="/transactions">Annuler</Link>

@@ -1,4 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { AlertIcon } from './icons';
 
 type Props = { children: ReactNode };
 type State = { failed: boolean };
@@ -19,7 +20,7 @@ export class ErrorBoundary extends Component<Props, State> {
     if (!this.state.failed) return this.props.children;
     return (
       <section className="empty-state panel" role="alert">
-        <span className="empty-state__icon" aria-hidden="true">!</span>
+        <span className="empty-state__icon" aria-hidden="true"><AlertIcon size={24} /></span>
         <h1>L’affichage a rencontré un problème</h1>
         <p>Rechargez la page. Si le problème persiste, signalez-le à l’équipe opérations.</p>
         <button className="button button--primary" type="button" onClick={() => window.location.reload()}>

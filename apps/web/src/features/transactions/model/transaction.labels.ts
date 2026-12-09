@@ -16,12 +16,6 @@ export const typeLabels: Record<TransactionType, string> = {
   TRANSFER: 'Transfert',
 };
 
-export const typeGlyphs: Record<TransactionType, string> = {
-  DEPOSIT: '↓',
-  WITHDRAWAL: '↑',
-  TRANSFER: '↗',
-};
-
 export const statusFilterOptions = [
   { value: '', label: 'Tous les statuts' },
   ...transactionStatuses.map((value) => ({ value, label: statusLabels[value] })),

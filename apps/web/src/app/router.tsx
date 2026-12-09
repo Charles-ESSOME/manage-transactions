@@ -1,5 +1,6 @@
 import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, type Location } from 'react-router-dom';
 import { AppLayout } from './layout';
+import { EmptyBoxIcon } from '../shared/ui/icons';
 import { TransactionsPage } from '../features/transactions/pages/transactions.page';
 import { TransactionDetailPage } from '../features/transactions/pages/transaction-detail.page';
 import { CreateTransactionPage } from '../features/transactions/pages/create-transaction.page';
@@ -8,7 +9,7 @@ import { TransactionSuccessPage } from '../features/transactions/pages/transacti
 function NotFoundPage() {
   return (
     <section className="empty-state panel">
-      <span className="empty-state__icon" aria-hidden="true">?</span>
+      <span className="empty-state__icon" aria-hidden="true"><EmptyBoxIcon size={24} /></span>
       <h1>Page introuvable</h1>
       <p>Cette page n’existe pas ou n’est pas encore disponible.</p>
       <Link className="button button--primary" to="/transactions">Voir les transactions</Link>

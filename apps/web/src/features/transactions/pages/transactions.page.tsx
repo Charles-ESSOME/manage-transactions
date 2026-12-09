@@ -4,11 +4,21 @@ import {
   transactionStatuses, transactionTypes,
   type TransactionStatus, type TransactionType,
 } from '../schemas/transaction.schemas';
-import { statusFilterOptions, statusLabels, typeFilterOptions, typeGlyphs, typeLabels } from '../model/transaction.labels';
+import { statusFilterOptions, statusLabels, typeFilterOptions, typeLabels } from '../model/transaction.labels';
 import { TransactionStatusBadge } from '../components/transaction-status-badge';
 import { useTransactions } from '../hooks/transactions.hooks';
 import { ApiError } from '../../../shared/http/api-error';
 import { ErrorPanel, SkeletonRows } from '../../../shared/ui/feedback';
+import {
+  ArrowDownIcon,
+  ArrowUpIcon,
+  ArrowUpRightIcon,
+  ChevronRightIcon,
+  CloseIcon,
+  EmptyBoxIcon,
+  PlusIcon,
+  SearchIcon,
+} from '../../../shared/ui/icons';
 import { SelectField } from '../../../shared/ui/select-field';
 import { useMediaQuery } from '../../../shared/hooks/use-media-query';
 import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
@@ -16,8 +26,14 @@ import { formatAmount, formatDate } from '../../../shared/utils/format';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-/** Doit rester aligné sur la bascule `@media (min-width: 900px)` de la feuille de style. */
-const TABLE_BREAKPOINT = '(min-width: 900px)';
+/** Doit rester aligné sur la bascule `@media (min-width: 1200px)` de la feuille de style. */
+const TABLE_BREAKPOINT = '(min-width: 1200px)';
+
+function TypeDirectionIcon({ type }: { type: TransactionType }) {
+  if (type === 'DEPOSIT') return <ArrowDownIcon size={18} />;
+  if (type === 'WITHDRAWAL') return <ArrowUpIcon size={18} />;
+  return <ArrowUpRightIcon size={18} />;
+}
 
 function positiveInteger(value: string | null, fallback: number): number {
   if (!value || !/^\d+$/.test(value)) return fallback;
@@ -105,9 +121,12 @@ export function TransactionsPage() {
         : 'Aucune transaction';
 
   const rows = data?.data ?? [];
+  const currentPage = data?.meta.page ?? page;
+  const pageLimit = data?.meta.limit ?? PAGE_SIZE;
+  const startRank = (currentPage - 1) * pageLimit;
 
   return (
-    <div className="page-stack">
+    <div className="page-stack page-stack--list">
       <header className="page-heading">
         <div className="page-heading__copy">
           <div className="eyebrow">CONSOLE OPÉRATIONS</div>
@@ -115,7 +134,7 @@ export function TransactionsPage() {
           <p>{total} opération{total === 1 ? '' : 's'} au registre des transactions.</p>
         </div>
         <Link className="button button--primary new-transaction" to="/transactions/new">
-          <span aria-hidden="true">＋</span> Nouvelle opération
+          <PlusIcon size={16} /> Nouvelle opération
         </Link>
       </header>
 
@@ -130,7 +149,9 @@ export function TransactionsPage() {
 
         <div className="toolbar">
           <div className="search-field">
-            <span className="search-field__icon" aria-hidden="true">⌕</span>
+            <span className="search-field__icon" aria-hidden="true">
+              <SearchIcon size={17} />
+            </span>
             <label className="sr-only" htmlFor="transaction-search">Rechercher une transaction</label>
             <input
               id="transaction-search"
@@ -142,7 +163,7 @@ export function TransactionsPage() {
             />
             {searchValue && (
               <button className="search-field__clear" type="button" aria-label="Effacer la recherche" onClick={() => setSearchValue('')}>
-                ×
+                <CloseIcon size={16} />
               </button>
             )}
           </div>
@@ -189,6 +210,7 @@ export function TransactionsPage() {
               </caption>
               <thead>
                 <tr>
+                  <th className="col-row-number" scope="col"><span aria-hidden="true">#</span><span className="sr-only">Numéro</span></th>
                   <th scope="col">Référence</th>
                   <th scope="col">Date</th>
                   <th scope="col">Type</th>
@@ -199,51 +221,65 @@ export function TransactionsPage() {
                 </tr>
               </thead>
               <tbody>
-                {rows.map((transaction) => (
-                  <tr key={transaction.id}>
-                    <td><Link className="reference-link" state={{ backgroundLocation: location }} to={`/transactions/${transaction.id}`}>{transaction.reference}</Link></td>
-                    <td className="muted-cell">{formatDate(transaction.createdAt)}</td>
-                    <td><span className="type-chip">{typeLabels[transaction.type]}</span></td>
-                    <td className="counterparty-cell">{transaction.counterparty}</td>
-                    <td className="align-right amount-cell">{formatAmount(transaction.amount, transaction.currency)}</td>
-                    <td><TransactionStatusBadge status={transaction.status} /></td>
-                    <td><Link className="row-action" state={{ backgroundLocation: location }} aria-label={`Voir le détail de ${transaction.reference}`} to={`/transactions/${transaction.id}`}>Voir <span aria-hidden="true">↗</span></Link></td>
-                  </tr>
-                ))}
+                {rows.map((transaction, index) => {
+                  const rowNumber = startRank + index + 1;
+                  return (
+                    <tr key={transaction.id}>
+                      <td className="row-number">{rowNumber}</td>
+                      <td><Link className="reference-link" state={{ backgroundLocation: location }} to={`/transactions/${transaction.id}`}>{transaction.reference}</Link></td>
+                      <td className="muted-cell">{formatDate(transaction.createdAt)}</td>
+                      <td><span className="type-chip">{typeLabels[transaction.type]}</span></td>
+                      <td className="counterparty-cell">{transaction.counterparty}</td>
+                      <td className="align-right amount-cell">{formatAmount(transaction.amount, transaction.currency)}</td>
+                      <td><TransactionStatusBadge status={transaction.status} /></td>
+                      <td><Link className="row-action" state={{ backgroundLocation: location }} aria-label={`Voir le détail de ${transaction.reference}`} to={`/transactions/${transaction.id}`}>Voir <ArrowUpRightIcon size={14} /></Link></td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         ) : (
           <ul className={`transaction-cards${transactions.isPlaceholderData ? ' transaction-cards--updating' : ''}`} aria-label="Transactions" aria-busy={transactions.isFetching}>
-            {rows.map((transaction) => (
-              <li key={transaction.id}>
-                <Link className="transaction-card" state={{ backgroundLocation: location }} to={`/transactions/${transaction.id}`}>
-                  <span className={`transaction-card__icon transaction-card__icon--${transaction.type.toLowerCase()}`} aria-hidden="true">
-                    {typeGlyphs[transaction.type]}
-                  </span>
-                  <span className="transaction-card__body">
-                    <span className="transaction-card__meta">
-                      <span>{transaction.reference}</span>
+            {rows.map((transaction, index) => {
+              const rowNumber = startRank + index + 1;
+              return (
+                <li key={transaction.id}>
+                  <Link className="transaction-card" state={{ backgroundLocation: location }} to={`/transactions/${transaction.id}`}>
+                    <span className={`transaction-card__icon transaction-card__icon--${transaction.type.toLowerCase()}`} aria-hidden="true">
+                      <TypeDirectionIcon type={transaction.type} />
                     </span>
-                    <span className="transaction-card__first-line">
-                      <strong>{transaction.counterparty}</strong>
-                      <b>{formatAmount(transaction.amount, transaction.currency)}</b>
+                    <span className="transaction-card__body">
+                      <span className="transaction-card__meta">
+                        <span className="transaction-card__meta-left">
+                          <span className="transaction-card__index">#{rowNumber}</span>
+                          <span className="transaction-card__ref">{transaction.reference}</span>
+                        </span>
+                        <TransactionStatusBadge status={transaction.status} />
+                      </span>
+                      <span className="transaction-card__first-line">
+                        <strong>{transaction.counterparty}</strong>
+                        <b>{formatAmount(transaction.amount, transaction.currency)}</b>
+                      </span>
+                      <span className="transaction-card__second-line">
+                        <span>{typeLabels[transaction.type]} · {formatDate(transaction.createdAt)}</span>
+                        <span className="transaction-card__arrow" aria-hidden="true">
+                          <ChevronRightIcon size={16} />
+                        </span>
+                      </span>
                     </span>
-                    <span className="transaction-card__second-line">
-                      <span>{typeLabels[transaction.type]} · {formatDate(transaction.createdAt)}</span>
-                      <span className="transaction-card__arrow" aria-hidden="true">›</span>
-                    </span>
-                    <span className="transaction-card__status"><TransactionStatusBadge status={transaction.status} /></span>
-                  </span>
-                </Link>
-              </li>
-            ))}
+                  </Link>
+                </li>
+              );
+            })}
           </ul>
         ))}
 
         {!transactions.isError && data && rows.length === 0 && (
           <div className="empty-state">
-            <span className="empty-state__icon" aria-hidden="true">⌁</span>
+            <span className="empty-state__icon" aria-hidden="true">
+              <EmptyBoxIcon size={24} />
+            </span>
             <h2>{beyondLastPage ? 'Cette page n’existe plus' : emptyTitle}</h2>
             <p>
               {beyondLastPage

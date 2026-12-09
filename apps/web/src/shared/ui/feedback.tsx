@@ -1,7 +1,9 @@
+import { AlertIcon } from './icons';
+
 export function ErrorPanel({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <section className="feedback feedback--error" role="alert">
-      <span className="feedback__icon" aria-hidden="true">!</span>
+      <span className="feedback__icon" aria-hidden="true"><AlertIcon size={16} /></span>
       <div><h2>Un problème est survenu</h2><p>{message}</p></div>
       {onRetry && <button className="button button--secondary" onClick={onRetry} type="button">Réessayer</button>}
     </section>

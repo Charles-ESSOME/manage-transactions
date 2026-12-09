@@ -66,4 +66,46 @@ describe('TransactionsPage — les quatre états de la liste', () => {
     expect(screen.queryByRole('heading', { name: 'Aucune transaction' })).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: /aller à la page 6/i })).toBeInTheDocument());
   });
+
+  it('numérote chaque ligne selon la page courante et le total des résultats', async () => {
+    getTransactions.mockResolvedValue(
+      page(
+        { page: 2, limit: 20, total: 42, totalPages: 3 },
+        [
+          {
+            id: '11111111-1111-4111-8111-111111111111',
+            reference: 'TXN-00000022',
+            type: 'DEPOSIT',
+            amount: '1500.00',
+            currency: 'XAF',
+            counterparty: 'Awa Ndiaye',
+            description: null,
+            status: 'PENDING',
+            rejectionReason: null,
+            createdAt: '2026-12-09T08:00:00.000Z',
+            updatedAt: '2026-12-09T08:00:00.000Z',
+            decidedAt: null,
+          },
+          {
+            id: '22222222-2222-4222-8222-222222222222',
+            reference: 'TXN-00000021',
+            type: 'TRANSFER',
+            amount: '2500.00',
+            currency: 'XAF',
+            counterparty: 'Mamadou Diallo',
+            description: null,
+            status: 'APPROVED',
+            rejectionReason: null,
+            createdAt: '2026-12-08T08:00:00.000Z',
+            updatedAt: '2026-12-08T08:00:00.000Z',
+            decidedAt: '2026-12-08T09:00:00.000Z',
+          },
+        ],
+      ),
+    );
+    renderWithProviders(<TransactionsPage />, { route: '/transactions?page=2' });
+    expect(await screen.findByText('TXN-00000022')).toBeInTheDocument();
+    expect(screen.getByText('#21')).toBeInTheDocument();
+    expect(screen.getByText('#22')).toBeInTheDocument();
+  });
 });

@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { CloseIcon } from './icons';
 
 type ToastTone = 'success' | 'error';
 type ToastEntry = { id: number; message: string; tone: ToastTone };
@@ -33,7 +34,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div className={`toast toast--${toast.tone}`} key={toast.id} role={toast.tone === 'error' ? 'alert' : 'status'}>
             <span>{toast.message}</span>
-            <button className="toast__close" type="button" aria-label="Fermer la notification" onClick={() => dismiss(toast.id)}>×</button>
+            <button className="toast__close" type="button" aria-label="Fermer la notification" onClick={() => dismiss(toast.id)}>
+              <CloseIcon size={15} />
+            </button>
           </div>
         ))}
       </div>
