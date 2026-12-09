@@ -56,7 +56,7 @@ describe('Transaction decisions (e2e)', () => {
   });
 
   beforeEach(async () => {
-    await database.query('TRUNCATE TABLE transaction_status_history, transactions RESTART IDENTITY');
+    await database.query('TRUNCATE TABLE transaction_status_history, transactions, beneficiaries RESTART IDENTITY');
   });
 
   afterEach(async () => {
@@ -309,5 +309,99 @@ describe('Transaction decisions (e2e)', () => {
       code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.',
     });
     expect(await database.getRepository(Transaction).count()).toBe(beforeCount);
+  });
+
+  describe('bénéficiaires et rattachement aux transactions', () => {
+    it('crée, liste, recherche, modifie et rattache un bénéficiaire à une transaction', async () => {
+      const createdBeneficiary = await request(app.getHttpServer())
+        .post('/api/v1/beneficiaries')
+        .send({
+          name: 'Awa Ndiaye',
+          channel: 'MOBILE_MONEY',
+          accountNumber: '+221 77 412 88 90',
+          provider: 'Wave',
+          country: 'sn',
+          email: 'awa@example.sn',
+        })
+        .expect(201);
+      expect(createdBeneficiary.body.country).toBe('SN');
+      const beneficiaryId = (createdBeneficiary.body as { id: string }).id;
+
+      // Doublon exact interdit (409)
+      const duplicate = await request(app.getHttpServer())
+        .post('/api/v1/beneficiaries')
+        .send({
+          name: 'awa ndiaye',
+          channel: 'MOBILE_MONEY',
+          accountNumber: '+221 77 412 88 90',
+        })
+        .expect(409);
+      expect(duplicate.body.error.code).toBe('BENEFICIARY_ALREADY_EXISTS');
+
+      // Crée une transaction en ne passant que beneficiaryId (counterparty déduit côté serveur)
+      const createdTx = await request(app.getHttpServer())
+        .post('/api/v1/transactions')
+        .send({
+          type: 'TRANSFER',
+          amount: '4500.00',
+          currency: 'XOF',
+          beneficiaryId,
+        })
+        .expect(201);
+      const txId = (createdTx.body as { id: string }).id;
+
+      const detail = await request(app.getHttpServer()).get(`/api/v1/transactions/${txId}`).expect(200);
+      expect(detail.body.counterparty).toBe('Awa Ndiaye');
+      expect(detail.body.beneficiaryId).toBe(beneficiaryId);
+      expect(detail.body.beneficiary).toMatchObject({
+        id: beneficiaryId,
+        name: 'Awa Ndiaye',
+        channel: 'MOBILE_MONEY',
+        accountNumber: '+221 77 412 88 90',
+        provider: 'Wave',
+      });
+
+      // Liste paginée + compteur de transactions
+      const list = await request(app.getHttpServer()).get('/api/v1/beneficiaries?q=Wave').expect(200);
+      expect(list.body.meta.total).toBe(1);
+      expect(list.body.data[0].transactionsCount).toBe(1);
+
+      // Mise à jour
+      const updated = await request(app.getHttpServer())
+        .patch(`/api/v1/beneficiaries/${beneficiaryId}`)
+        .send({ provider: 'Wave Sénégal', email: '' })
+        .expect(200);
+      expect(updated.body.provider).toBe('Wave Sénégal');
+      expect(updated.body.email).toBeNull();
+
+      // Suppression interdite si rattaché à une transaction (409)
+      const inUse = await request(app.getHttpServer()).delete(`/api/v1/beneficiaries/${beneficiaryId}`).expect(409);
+      expect(inUse.body.error.code).toBe('BENEFICIARY_IN_USE');
+    });
+
+    it('renvoie 404 si beneficiaryId est inconnu et supprime un bénéficiaire libre', async () => {
+      await request(app.getHttpServer())
+        .post('/api/v1/transactions')
+        .send({
+          type: 'DEPOSIT',
+          amount: '100',
+          currency: 'XAF',
+          beneficiaryId: '00000000-0000-4000-8000-000000000000',
+        })
+        .expect(404);
+
+      const created = await request(app.getHttpServer())
+        .post('/api/v1/beneficiaries')
+        .send({
+          name: 'Boutique Akwa',
+          channel: 'CASH',
+          accountNumber: 'AKWA-001',
+        })
+        .expect(201);
+      const id = (created.body as { id: string }).id;
+
+      await request(app.getHttpServer()).delete(`/api/v1/beneficiaries/${id}`).expect(204);
+      await request(app.getHttpServer()).get(`/api/v1/beneficiaries/${id}`).expect(404);
+    });
   });
 });
