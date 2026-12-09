@@ -1,5 +1,5 @@
 import { Transform, Type } from 'class-transformer';
-import { IsEnum, IsInt, IsOptional, IsString, Max, MaxLength, Min } from 'class-validator';
+import { IsEnum, IsInt, IsOptional, IsString, IsUUID, Max, MaxLength, Min } from 'class-validator';
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { TransactionStatus, TransactionType } from '../transaction.enums';
 
@@ -36,4 +36,8 @@ export class ListTransactionsDto {
   @ApiPropertyOptional({ enum: TransactionType })
   @IsOptional() @IsEnum(TransactionType, { message: 'type doit valoir DEPOSIT, WITHDRAWAL ou TRANSFER.' })
   type?: TransactionType;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional() @IsUUID('all', { message: 'beneficiaryId doit être un UUID valide.' })
+  beneficiaryId?: string;
 }

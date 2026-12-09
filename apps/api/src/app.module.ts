@@ -6,6 +6,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { DataSourceOptions } from 'typeorm';
 import { validateEnv } from './config/env';
 import { HealthController } from './health.controller';
+import { BeneficiariesModule } from './beneficiaries/beneficiaries.module';
+import { Beneficiary } from './beneficiaries/entities/beneficiary.entity';
 import { Transaction } from './transactions/entities/transaction.entity';
 import { TransactionStatusHistory } from './transactions/entities/transaction-status-history.entity';
 import { TransactionsModule } from './transactions/transactions.module';
@@ -26,9 +28,10 @@ import { TransactionsModule } from './transactions/transactions.module';
       inject: [ConfigService],
       useFactory: (config: ConfigService): DataSourceOptions => ({
         type: 'postgres', url: config.getOrThrow<string>('DATABASE_URL'),
-        entities: [Transaction, TransactionStatusHistory], synchronize: false,
+        entities: [Beneficiary, Transaction, TransactionStatusHistory], synchronize: false,
       }),
     }),
+    BeneficiariesModule,
     TransactionsModule,
   ],
   controllers: [HealthController],

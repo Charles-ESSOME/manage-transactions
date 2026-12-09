@@ -1,7 +1,27 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { BeneficiaryChannel } from '../../beneficiaries/beneficiary.enums';
+import { Beneficiary } from '../../beneficiaries/entities/beneficiary.entity';
 import { TransactionStatus, TransactionType, Currency } from '../transaction.enums';
 import { Transaction } from '../entities/transaction.entity';
 import { TransactionStatusHistory } from '../entities/transaction-status-history.entity';
+
+export class TransactionBeneficiarySummaryDto {
+  @ApiProperty() id!: string;
+  @ApiProperty() name!: string;
+  @ApiProperty({ enum: BeneficiaryChannel }) channel!: BeneficiaryChannel;
+  @ApiProperty() accountNumber!: string;
+  @ApiPropertyOptional({ nullable: true }) provider!: string | null;
+
+  static fromEntity(beneficiary: Beneficiary): TransactionBeneficiarySummaryDto {
+    return Object.assign(new TransactionBeneficiarySummaryDto(), {
+      id: beneficiary.id,
+      name: beneficiary.name,
+      channel: beneficiary.channel,
+      accountNumber: beneficiary.account_number,
+      provider: beneficiary.provider,
+    });
+  }
+}
 
 export class TransactionHistoryResponseDto {
   id!: string;
@@ -25,6 +45,8 @@ export class TransactionResponseDto {
   amount!: string;
   currency!: Currency;
   counterparty!: string;
+  beneficiaryId!: string | null;
+  beneficiary?: TransactionBeneficiarySummaryDto | null;
   description!: string | null;
   status!: TransactionStatus;
   rejectionReason!: string | null;
@@ -37,6 +59,8 @@ export class TransactionResponseDto {
     const result = Object.assign(new TransactionResponseDto(), {
       id: entity.id, reference: entity.reference, type: entity.type, amount: entity.amount,
       currency: entity.currency.trim(), counterparty: entity.counterparty,
+      beneficiaryId: entity.beneficiary_id ?? null,
+      beneficiary: entity.beneficiary ? TransactionBeneficiarySummaryDto.fromEntity(entity.beneficiary) : null,
       description: entity.description, status: entity.status,
       rejectionReason: entity.rejection_reason,
       createdAt: entity.created_at.toISOString(), updatedAt: entity.updated_at.toISOString(),

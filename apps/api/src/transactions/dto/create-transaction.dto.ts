@@ -1,5 +1,5 @@
 import { Transform } from 'class-transformer';
-import { IsEnum, IsOptional, IsString, Length, Matches, MaxLength } from 'class-validator';
+import { IsEnum, IsOptional, IsString, IsUUID, Length, Matches, MaxLength, ValidateIf } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Currency, TransactionType } from '../transaction.enums';
 
@@ -23,11 +23,17 @@ export class CreateTransactionDto {
   @IsEnum(Currency, { message: 'currency doit valoir XAF, XOF, EUR ou USD.' })
   currency!: Currency;
 
-  @ApiProperty({ minLength: 2, maxLength: 100, example: 'Orange Money' })
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim() : value)
+  @ApiPropertyOptional({ format: 'uuid', description: 'Identifiant d’un bénéficiaire enregistré.' })
+  @IsOptional()
+  @IsUUID('all', { message: 'beneficiaryId doit être un UUID valide.' })
+  beneficiaryId?: string;
+
+  @ApiPropertyOptional({ minLength: 2, maxLength: 100, example: 'Orange Money' })
+  @ValidateIf((object: CreateTransactionDto) => !object.beneficiaryId || object.counterparty !== undefined)
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString({ message: 'counterparty doit être une chaîne de caractères.' })
   @Length(2, 100, { message: 'counterparty doit contenir entre 2 et 100 caractères.' })
-  counterparty!: string;
+  counterparty?: string;
 
   @ApiPropertyOptional({ maxLength: 255 })
   @IsOptional()

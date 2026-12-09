@@ -1,4 +1,5 @@
-import { Column, CreateDateColumn, Entity, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn, UpdateDateColumn } from 'typeorm';
+import { Beneficiary } from '../../beneficiaries/entities/beneficiary.entity';
 import { Currency, TransactionStatus, TransactionType } from '../transaction.enums';
 import { TransactionStatusHistory } from './transaction-status-history.entity';
 
@@ -10,6 +11,10 @@ export class Transaction {
   @Column({ type: 'numeric', precision: 18, scale: 2 }) amount!: string;
   @Column({ type: 'char', length: 3 }) currency!: Currency;
   @Column({ type: 'text' }) counterparty!: string;
+  @Column({ type: 'uuid', nullable: true }) beneficiary_id!: string | null;
+  @ManyToOne(() => Beneficiary, (beneficiary) => beneficiary.transactions, { nullable: true, onDelete: 'RESTRICT' })
+  @JoinColumn({ name: 'beneficiary_id' })
+  beneficiary!: Beneficiary | null;
   @Column({ type: 'text', nullable: true }) description!: string | null;
   @Column({ type: 'enum', enum: TransactionStatus, enumName: 'transaction_status', default: TransactionStatus.PENDING }) status!: TransactionStatus;
   @Column({ type: 'text', nullable: true }) rejection_reason!: string | null;

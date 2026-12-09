@@ -55,6 +55,7 @@ export function configureApp(app: INestApplication): void {
     .setDescription('Création, consultation et décision des transactions. Toutes les routes sont préfixées par /api/v1.')
     .setVersion('1.0')
     .addTag('transactions')
+    .addTag('beneficiaries')
     .build();
   SwaggerModule.setup('docs', app, SwaggerModule.createDocument(app, swaggerConfig));
 }
