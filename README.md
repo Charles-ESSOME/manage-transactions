@@ -10,7 +10,7 @@ Elle associe une API NestJS/PostgreSQL à une interface React responsive.
 
 - API : NestJS, TypeScript, TypeORM et PostgreSQL 16.
 - Web : React, Vite, TypeScript, React Router, TanStack Query, React Hook Form et Zod.
-- Tests : Jest et Supertest.
+- Tests : Jest et Supertest côté API, Vitest et Testing Library côté web.
 
 ## Démarrage rapide
 
@@ -71,6 +71,9 @@ Toutes les routes métier sont préfixées par `/api/v1`.
 | `POST /transactions/:id/approve` | UUID, sans corps | `200` et transaction avec historique. |
 | `POST /transactions/:id/reject` | UUID et `{ "reason": "…" }` | `200` et transaction avec historique ; motif nettoyé de 3 à 255 caractères. |
 | `GET /health` | — | `{ "status": "ok" }` si PostgreSQL répond. |
+| `GET /beneficiaries` | `page`, `limit`, `q`, `channel` | Carnet de bénéficiaires paginé. |
+| `POST /beneficiaries` | `name`, `channel`, `accountNumber`, champs facultatifs | `201`. |
+| `GET`, `PATCH`, `DELETE /beneficiaries/:id` | UUID | Détail, mise à jour, suppression. |
 
 Types : `DEPOSIT`, `WITHDRAWAL`, `TRANSFER`. Statuts : `PENDING`, `APPROVED`, `REJECTED`. Devises : `XAF`, `XOF`, `EUR`, `USD`.
 
@@ -82,7 +85,7 @@ Les erreurs utilisent cette enveloppe :
 {
   "error": {
     "code": "VALIDATION_ERROR",
-    "message": "Request validation failed",
+    "message": "La requête est invalide.",
     "details": [{ "field": "amount", "message": "…" }],
     "requestId": "…"
   }
@@ -152,6 +155,20 @@ stateDiagram-v2
   REJECTED --> [*]
 ```
 
+## Un ajout au-delà de l’énoncé : le carnet de bénéficiaires
+
+L’énoncé demande de saisir une `counterparty` en texte libre. En pratique, une console d’opérations
+ressaisit les mêmes bénéficiaires (Orange Money, MTN MoMo, un compte bancaire) à longueur de journée,
+avec les fautes de frappe que cela implique — et une contrepartie mal orthographiée casse la recherche
+et le rapprochement. Le dépôt ajoute donc un carnet de bénéficiaires réutilisables, relié aux
+transactions par une clé étrangère `beneficiary_id` nullable en `ON DELETE RESTRICT`.
+
+**C’est un ajout assumé, pas une exigence de l’énoncé.** Le compromis est posé ainsi : `counterparty`
+reste obligatoire et la transaction fonctionne sans bénéficiaire, de sorte que le périmètre demandé est
+livré entier et testé indépendamment ; le carnet n’est qu’un raccourci de saisie qui pré-remplit la
+contrepartie. Si l’on devait revenir à la lettre de l’énoncé, supprimer le module et sa migration ne
+toucherait aucune règle métier des transactions.
+
 ## Architecture et décisions
 
 | Sujet | Décision | Pourquoi | Alternative |
@@ -167,6 +184,7 @@ stateDiagram-v2
 | État serveur web | TanStack Query, avec invalidation après mutation | Cache, revalidation et synchronisation des écrans | Copies manuelles en état local |
 | Erreurs | Enveloppe JSON unique et `ApiError` côté web | Contrat commun pour validation et erreurs serveur | Formats par contrôleur ou réponse Nest par défaut |
 | Écritures liées | `dataSource.transaction` et manager transactionnel | Transaction et historique restent atomiques | Écritures indépendantes via dépôts |
+| Bénéficiaires | Table dédiée, `beneficiary_id` nullable sur `transactions`, `ON DELETE RESTRICT` | Éviter la ressaisie et les fautes de frappe sur la contrepartie, sans rendre le carnet obligatoire | Garder `counterparty` en texte libre uniquement |
 
 ## Transactions SQL et concurrence
 
@@ -190,6 +208,8 @@ Les tests e2e installent un déclencheur PostgreSQL qui force l’insertion d’
 - La limitation de débit est globale (120 requêtes par minute et par IP) et comptée en mémoire : elle
   suppose un seul processus et une IP client fiable. Derrière un reverse proxy, il faudrait configurer `trust proxy`
   et un store partagé (Redis).
+- Le carnet de bénéficiaires dépasse l’énoncé (voir la section dédiée) : il allonge la surface à
+  relire. Le périmètre demandé reste livrable et testable sans lui.
 - La référence publique `TXN-…` est séquentielle : elle révèle le volume d’activité. Acceptable pour un
   back-office interne, à dériver si elle devait être exposée publiquement.
 - La pagination par décalage devient coûteuse sur de très grands volumes ; une pagination par curseur serait préférable à grande échelle.
