@@ -9,6 +9,7 @@ import { useToast } from '../../../shared/ui/toast';
 import { formatAmount, formatDate } from '../../../shared/utils/format';
 import { rejectionReasonSchema } from '../schemas/transaction.schemas';
 import { statusLabels, typeLabels } from '../model/transaction.labels';
+import { channelLabels } from '../../beneficiaries/model/beneficiary.labels';
 import { useDocumentTitle } from '../../../shared/hooks/use-document-title';
 import { useApproveTransaction, useRejectTransaction, useTransaction } from '../hooks/transactions.hooks';
 
@@ -380,6 +381,15 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
           <dl className="detail-grid">
             <div><dt>Contrepartie</dt><dd>{transaction.counterparty}</dd></div>
             <div><dt>Type d’opération</dt><dd>{typeLabels[transaction.type]}</dd></div>
+            {transaction.beneficiary && (
+              <div className="detail-grid__wide">
+                <dt>Bénéficiaire enregistré</dt>
+                <dd>
+                  {channelLabels[transaction.beneficiary.channel]} · {transaction.beneficiary.accountNumber}
+                  {transaction.beneficiary.provider ? ` · ${transaction.beneficiary.provider}` : ''}
+                </dd>
+              </div>
+            )}
             <div><dt>Statut</dt><dd>{statusLabels[transaction.status]}</dd></div>
             <div><dt>Date de création</dt><dd>{formatDate(transaction.createdAt)}</dd></div>
             <div><dt>Dernière mise à jour</dt><dd>{formatDate(transaction.updatedAt)}</dd></div>
