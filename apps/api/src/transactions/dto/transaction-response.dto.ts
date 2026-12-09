@@ -88,7 +88,7 @@ export class TransactionPageDto {
 export class ApiErrorBodyDto {
   @ApiProperty({ example: "VALIDATION_ERROR" }) code!: string;
   @ApiProperty({ example: "La requete est invalide." }) message!: string;
-  @ApiPropertyOptional({ nullable: true, description: "Liste de { field, message } en 400, objet libre sinon." })
+  @ApiPropertyOptional({ nullable: true, description: 'Array of { field, message } for 400 responses; otherwise a free-form object.' })
   details!: unknown;
   @ApiProperty({ example: "0f1c2d3e-4a5b-6c7d-8e9f-0a1b2c3d4e5f" }) requestId!: string;
 }

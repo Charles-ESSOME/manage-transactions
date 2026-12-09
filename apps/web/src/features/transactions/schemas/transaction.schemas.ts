@@ -57,18 +57,18 @@ export const createdTransactionSchema = z.object({ id: z.string().uuid() });
 export const createTransactionSchema = z.object({
   type: transactionTypeSchema,
   amount: z.string()
-    .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Saisissez un montant avec deux décimales au maximum.')
-    .refine((value) => /^\d/.test(value) && BigInt(value.replace('.', '')) > 0n, 'Le montant doit être supérieur à zéro.'),
+    .regex(/^\d{1,12}(\.\d{1,2})?$/, 'Enter an amount with up to 2 decimal places.')
+    .refine((value) => /^\d/.test(value) && BigInt(value.replace('.', '')) > 0n, 'Amount must be greater than zero.'),
   currency: currencySchema,
   beneficiaryId: z.string().uuid().optional(),
-  counterparty: z.string().trim().min(2, 'Saisissez au moins 2 caractères.').max(100, '100 caractères maximum.'),
-  description: z.string().max(255, '255 caractères maximum.').optional().or(z.literal('')),
+  counterparty: z.string().trim().min(2, 'Enter at least 2 characters.').max(100, 'Maximum 100 characters.'),
+  description: z.string().max(255, 'Maximum 255 characters.').optional().or(z.literal('')),
 }).strict();
 
 export const rejectionReasonSchema = z.string()
   .trim()
-  .min(3, 'Le motif doit contenir au moins 3 caractères.')
-  .max(255, 'Le motif ne peut pas dépasser 255 caractères.');
+  .min(3, 'Reason must be at least 3 characters long.')
+  .max(255, 'Reason cannot exceed 255 characters.');
 
 export type TransactionType = z.infer<typeof transactionTypeSchema>;
 export type TransactionStatus = z.infer<typeof transactionStatusSchema>;

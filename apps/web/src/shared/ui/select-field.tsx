@@ -123,7 +123,7 @@ export function SelectField({
         ref={triggerRef}
         type="button"
       >
-        <span className="select-field__value" id={`${id}-value`}>{selectedOption?.label ?? 'Choisir'}</span>
+        <span className="select-field__value" id={`${id}-value`}>{selectedOption?.label ?? 'Choose'}</span>
         <svg className="select-field__chevron" aria-hidden="true" viewBox="0 0 20 20"><path d="m5 7.5 5 5 5-5" /></svg>
       </button>
       {open && (

@@ -95,7 +95,7 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
         }
         if (mapped > 0) return;
       }
-      setGlobalError(error instanceof Error ? error.message : 'L’enregistrement a échoué.');
+      setGlobalError(error instanceof Error ? error.message : 'Unable to save the beneficiary.');
     };
 
     if (editing) {
@@ -122,9 +122,9 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
         <span className="detail-modal__handle" aria-hidden="true" />
         <div className="detail-modal__header-row">
           <div className="detail-modal__title-slot">
-            <div className="eyebrow">{editing ? 'MODIFICATION' : 'NOUVEAU BÉNÉFICIAIRE'}</div>
+            <div className="eyebrow">{editing ? 'EDIT BENEFICIARY' : 'NEW BENEFICIARY'}</div>
             <h1 id="beneficiary-modal-title" className="beneficiary-modal__title">
-              {editing ? `Modifier « ${editing.name} »` : 'Créer un bénéficiaire'}
+              {editing ? `Edit “${editing.name}”` : 'Create a beneficiary'}
             </h1>
           </div>
           <button
@@ -132,7 +132,7 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
             type="button"
             disabled={isSaving}
             onClick={onClose}
-            aria-label="Fermer le formulaire"
+            aria-label="Close form"
           >
             <CloseIcon size={18} />
           </button>
@@ -142,12 +142,12 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
       <form className="detail-modal__body beneficiary-modal__form" onSubmit={form.handleSubmit(submit)} noValidate>
         <div className="form-grid">
           <div className="field form-grid__wide">
-            <label htmlFor="beneficiary-name">Nom complet ou raison sociale <span aria-hidden="true">*</span></label>
+            <label htmlFor="beneficiary-name">Full name or business name <span aria-hidden="true">*</span></label>
             <input
               id="beneficiary-name"
               type="text"
               maxLength={100}
-              placeholder="Ex. Awa Ndiaye ou Société Étoile"
+              placeholder="e.g. Awa Ndiaye or Etoile Ltd."
               {...form.register('name')}
               aria-invalid={Boolean(errors.name)}
               aria-describedby={errors.name ? 'beneficiary-name-error' : undefined}
@@ -162,7 +162,7 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
               render={({ field }) => (
                 <SelectField
                   id="beneficiary-channel"
-                  label="Canal de paiement"
+                  label="Payment channel"
                   required
                   value={field.value}
                   options={channelOptions}
@@ -193,7 +193,7 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
 
           <div className="field">
             <label htmlFor="beneficiary-provider">
-              Opérateur / Établissement <span className="optional-label">Optionnel</span>
+              Provider / Institution <span className="optional-label">Optional</span>
             </label>
             <input
               id="beneficiary-provider"
@@ -214,7 +214,7 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
               render={({ field }) => (
                 <SelectField
                   id="beneficiary-country"
-                  label="Pays"
+                  label="Country"
                   value={field.value ?? ''}
                   options={countryOptions}
                   onChange={field.onChange}
@@ -228,13 +228,13 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
 
           <div className="field form-grid__wide">
             <label htmlFor="beneficiary-email">
-              E-mail <span className="optional-label">Optionnel</span>
+              Email <span className="optional-label">Optional</span>
             </label>
             <input
               id="beneficiary-email"
               type="email"
               maxLength={120}
-              placeholder="contact@beneficiaire.cm"
+              placeholder="contact@beneficiary.cm"
               {...form.register('email')}
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? 'beneficiary-email-error' : undefined}
@@ -244,20 +244,20 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
 
           <div className="field form-grid__wide">
             <label htmlFor="beneficiary-notes">
-              Notes <span className="optional-label">Optionnel</span>
+              Notes <span className="optional-label">Optional</span>
             </label>
             <textarea
               id="beneficiary-notes"
               rows={2}
               maxLength={255}
-              placeholder="Informations utiles pour l’équipe opérations…"
+              placeholder="Useful information for the operations team…"
               {...form.register('notes')}
               aria-invalid={Boolean(errors.notes)}
               aria-describedby="beneficiary-notes-help"
             />
             <div className="field-footnote">
               <span className={errors.notes ? 'field-error' : 'field-hint'} id="beneficiary-notes-help">
-                {errors.notes?.message ?? '255 caractères maximum.'}
+                {errors.notes?.message ?? '255 characters maximum.'}
               </span>
               <span className="field-hint">{form.watch('notes')?.length ?? 0}/255</span>
             </div>
@@ -268,10 +268,10 @@ export function BeneficiaryFormModal({ open, editing, onClose, onSaved }: Benefi
 
         <div className="form-actions">
           <button className="button button--secondary" type="button" disabled={isSaving} onClick={onClose}>
-            Annuler
+            Cancel
           </button>
           <button className="button button--primary" type="submit" disabled={isSaving}>
-            {isSaving ? <><span className="spinner" aria-hidden="true" /> Enregistrement…</> : editing ? 'Enregistrer' : 'Créer le bénéficiaire'}
+            {isSaving ? <><span className="spinner" aria-hidden="true" /> Saving…</> : editing ? 'Save changes' : 'Create beneficiary'}
           </button>
         </div>
       </form>

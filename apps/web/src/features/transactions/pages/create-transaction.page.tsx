@@ -25,7 +25,7 @@ const typeOptions = transactionTypes.map((type) => ({ value: type, label: typeLa
 const currencyOptions = currencies.map((currency) => ({ value: currency, label: currency }));
 
 export function CreateTransactionPage() {
-  useDocumentTitle('Nouvelle transaction');
+  useDocumentTitle('New transaction');
   const [searchParams] = useSearchParams();
   const preselectedBeneficiaryId = searchParams.get('beneficiaryId') ?? '';
   const preselectedQuery = useBeneficiary(preselectedBeneficiaryId);
@@ -69,7 +69,7 @@ export function CreateTransactionPage() {
           }
           if (mappedCount > 0) return;
         }
-        setGlobalError(error instanceof Error ? error.message : 'La création a échoué. Réessayez.');
+        setGlobalError(error instanceof Error ? error.message : 'Creation failed. Please try again.');
       },
     });
   };
@@ -80,13 +80,13 @@ export function CreateTransactionPage() {
     <div className="page-stack page-stack--narrow page-stack--form">
       <div className="form-page-header">
         <Link className="back-link" to="/transactions">
-          <ArrowLeftIcon size={15} /> Retour aux transactions
+            <ArrowLeftIcon size={15} /> Back to transactions
         </Link>
         <header className="page-heading page-heading--compact">
           <div>
-            <div className="eyebrow">NOUVELLE OPÉRATION</div>
-            <h1>Créer une transaction</h1>
-            <p>Enregistrez une opération. Elle entrera en attente de validation.</p>
+            <div className="eyebrow">NEW TRANSACTION</div>
+            <h1>Create a transaction</h1>
+            <p>Record a transaction. It will be added to the approval queue.</p>
           </div>
         </header>
       </div>
@@ -94,7 +94,7 @@ export function CreateTransactionPage() {
       <form className="panel form-panel" onSubmit={form.handleSubmit(submit)} noValidate>
         <div className="form-section-heading">
           <span className="step-number">01</span>
-          <div><h2>Détails de la transaction</h2><p>Complétez les informations de l’opération.</p></div>
+          <div><h2>Transaction details</h2><p>Enter the transaction information.</p></div>
         </div>
 
         <div className="form-grid form-grid--transaction">
@@ -102,7 +102,7 @@ export function CreateTransactionPage() {
             <Controller
               control={form.control}
               name="type"
-              render={({ field }) => <SelectField id="type" label="Type d’opération" required value={field.value} options={typeOptions} onChange={field.onChange} invalid={Boolean(errors.type)} describedBy={errors.type ? 'type-error' : undefined} />}
+              render={({ field }) => <SelectField id="type" label="Transaction type" required value={field.value} options={typeOptions} onChange={field.onChange} invalid={Boolean(errors.type)} describedBy={errors.type ? 'type-error' : undefined} />}
             />
             {errors.type && <span className="field-error" id="type-error">{errors.type.message}</span>}
           </div>
@@ -111,20 +111,20 @@ export function CreateTransactionPage() {
             <Controller
               control={form.control}
               name="currency"
-              render={({ field }) => <SelectField id="currency" label="Devise" required value={field.value} options={currencyOptions} onChange={field.onChange} invalid={Boolean(errors.currency)} describedBy={errors.currency ? 'currency-error' : undefined} />}
+              render={({ field }) => <SelectField id="currency" label="Currency" required value={field.value} options={currencyOptions} onChange={field.onChange} invalid={Boolean(errors.currency)} describedBy={errors.currency ? 'currency-error' : undefined} />}
             />
             {errors.currency && <span className="field-error" id="currency-error">{errors.currency.message}</span>}
           </div>
 
           <div className="field">
-            <label htmlFor="amount">Montant <span aria-hidden="true">*</span></label>
+            <label htmlFor="amount">Amount <span aria-hidden="true">*</span></label>
             <div className="input-with-suffix">
               <input
                 id="amount"
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder="0,00"
+                placeholder="0.00"
                 maxLength={15}
                 {...form.register('amount', { setValueAs: (value: unknown) => typeof value === 'string' ? value.trim().replace(',', '.') : value })}
                 aria-invalid={Boolean(errors.amount)}
@@ -133,12 +133,12 @@ export function CreateTransactionPage() {
               <span>{form.watch('currency')}</span>
             </div>
             <span className={errors.amount ? 'field-error' : 'field-hint'} id={errors.amount ? 'amount-error' : 'amount-help'}>
-              {errors.amount?.message ?? 'Jusqu’à 12 chiffres et 2 décimales.'}
+              {errors.amount?.message ?? 'Up to 12 digits and 2 decimal places.'}
             </span>
           </div>
 
           <div className="field form-grid__wide">
-            <label htmlFor="counterparty">Bénéficiaire / Contrepartie <span aria-hidden="true">*</span></label>
+            <label htmlFor="counterparty">Beneficiary / Counterparty <span aria-hidden="true">*</span></label>
             <Controller
               control={form.control}
               name="counterparty"
@@ -165,15 +165,15 @@ export function CreateTransactionPage() {
               )}
             />
             <span className={errors.counterparty ? 'field-error' : 'field-hint'} id={errors.counterparty ? 'counterparty-error' : 'counterparty-help'}>
-              {errors.counterparty?.message ?? 'Sélectionnez ou créez un bénéficiaire directement dans le champ.'}
+              {errors.counterparty?.message ?? 'Select or create a beneficiary directly in this field.'}
             </span>
           </div>
 
           <div className="field form-grid__wide">
-            <label htmlFor="description">Description <span className="optional-label">Optionnel</span></label>
-            <textarea id="description" rows={2} maxLength={255} placeholder="Ajoutez une note pour faciliter le suivi…" {...form.register('description')} aria-invalid={Boolean(errors.description)} aria-describedby="description-help" />
+            <label htmlFor="description">Description <span className="optional-label">Optional</span></label>
+            <textarea id="description" rows={2} maxLength={255} placeholder="Add a note for easier tracking…" {...form.register('description')} aria-invalid={Boolean(errors.description)} aria-describedby="description-help" />
             <div className="field-footnote">
-              <span className={errors.description ? 'field-error' : 'field-hint'} id="description-help">{errors.description?.message ?? '255 caractères maximum.'}</span>
+              <span className={errors.description ? 'field-error' : 'field-hint'} id="description-help">{errors.description?.message ?? '255 characters maximum.'}</span>
               <span className="field-hint">{form.watch('description')?.length ?? 0}/255</span>
             </div>
           </div>
@@ -181,13 +181,13 @@ export function CreateTransactionPage() {
 
         <div className="form-notice">
           <span aria-hidden="true"><InfoIcon size={16} /></span>
-          <p>La transaction sera ajoutée <strong>en attente</strong> et pourra être approuvée ou rejetée ensuite.</p>
+          <p>The transaction will be added as <strong>pending</strong> and can be approved or rejected later.</p>
         </div>
         <div className="form-global-message" role="status" aria-live="polite">{globalError}</div>
         <div className="form-actions">
-          <Link className="button button--secondary" to="/transactions">Annuler</Link>
+          <Link className="button button--secondary" to="/transactions">Cancel</Link>
           <button className="button button--primary" type="submit" disabled={mutation.isPending}>
-            {mutation.isPending ? <><span className="spinner" aria-hidden="true" /> Création…</> : 'Créer'}
+            {mutation.isPending ? <><span className="spinner" aria-hidden="true" /> Creating…</> : 'Create transaction'}
           </button>
         </div>
       </form>

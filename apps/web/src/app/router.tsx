@@ -11,9 +11,9 @@ function NotFoundPage() {
   return (
     <section className="empty-state panel">
       <span className="empty-state__icon" aria-hidden="true"><EmptyBoxIcon size={24} /></span>
-      <h1>Page introuvable</h1>
-      <p>Cette page n’existe pas ou n’est pas encore disponible.</p>
-      <Link className="button button--primary" to="/transactions">Voir les transactions</Link>
+      <h1>Page not found</h1>
+      <p>This page does not exist or is not available yet.</p>
+      <Link className="button button--primary" to="/transactions">View transactions</Link>
     </section>
   );
 }

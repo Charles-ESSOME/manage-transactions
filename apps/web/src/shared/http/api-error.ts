@@ -38,7 +38,7 @@ export async function toApiError(response: Response): Promise<ApiError> {
   const payload: unknown = await response.json().catch(() => null);
   const parsed = apiErrorSchema.safeParse(payload);
   if (!parsed.success) {
-    return new ApiError(response.status, 'INVALID_RESPONSE', 'La réponse du serveur est invalide.', null);
+    return new ApiError(response.status, 'INVALID_RESPONSE', 'The server returned an invalid response.', null);
   }
   const { code, message, details, requestId } = parsed.data.error;
   return new ApiError(response.status, code, message, details ?? null, requestId ?? undefined);
@@ -46,5 +46,5 @@ export async function toApiError(response: Response): Promise<ApiError> {
 
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
-  return 'Une erreur inattendue est survenue. Réessayez.';
+  return 'An unexpected error occurred. Please try again.';
 }

@@ -19,15 +19,15 @@ export class TransactionsController {
   constructor(private readonly service: TransactionsService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Créer une transaction, toujours au statut PENDING.' })
+  @ApiOperation({ summary: 'Create a transaction. New transactions always start with PENDING status.' })
   @ApiHeader({
     name: 'Idempotency-Key',
     required: false,
-    description: `Optionnel, 1 à ${MAX_IDEMPOTENCY_KEY_LENGTH} caractères. Même clé et même contenu renvoient 200 avec la transaction existante.`,
+    description: `Optional, 1 to ${MAX_IDEMPOTENCY_KEY_LENGTH} characters. Reusing a key with the same content returns the existing transaction with status 200.`,
   })
-  @ApiCreatedResponse({ type: TransactionResponseDto, description: 'Transaction créée ; en-tête Location renseigné.' })
-  @ApiOkResponse({ type: TransactionResponseDto, description: 'Transaction existante renvoyée pour une clé idempotente rejouée.' })
-  @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'IDEMPOTENCY_KEY_REUSED : clé déjà utilisée avec un contenu différent.' })
+  @ApiCreatedResponse({ type: TransactionResponseDto, description: 'Transaction created; the Location header is set.' })
+  @ApiOkResponse({ type: TransactionResponseDto, description: 'Existing transaction returned for an idempotent retry.' })
+  @ApiUnprocessableEntityResponse({ type: ApiErrorDto, description: 'IDEMPOTENCY_KEY_REUSED: the key was already used with different content.' })
   async create(
     @Body() dto: CreateTransactionDto,
     @IdempotencyKey() idempotencyKey: string | undefined,
@@ -43,7 +43,7 @@ export class TransactionsController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lister les transactions, paginées, filtrées et recherchées.' })
+  @ApiOperation({ summary: 'List transactions with pagination, filters, and search.' })
   @ApiOkResponse({ type: TransactionPageDto })
   async list(@Query() query: ListTransactionsDto): Promise<TransactionPageDto> {
     const { data, meta } = await this.service.list(query);
@@ -51,7 +51,7 @@ export class TransactionsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Détail d’une transaction et son historique de statuts.' })
+  @ApiOperation({ summary: 'Get a transaction and its status history.' })
   @ApiOkResponse({ type: TransactionResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND' })
   async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<TransactionResponseDto> {
@@ -60,20 +60,20 @@ export class TransactionsController {
 
   @Post(':id/approve')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Approuver une transaction en attente.' })
+  @ApiOperation({ summary: 'Approve a pending transaction.' })
   @ApiOkResponse({ type: TransactionResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'INVALID_STATUS_TRANSITION, avec details.currentStatus.' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'INVALID_STATUS_TRANSITION with details.currentStatus.' })
   async approve(@Param('id', ParseUUIDPipe) id: string): Promise<TransactionResponseDto> {
     return TransactionResponseDto.fromEntity(await this.service.decide(id, TransactionStatus.APPROVED), true);
   }
 
   @Post(':id/reject')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Rejeter une transaction en attente ; le motif est obligatoire.' })
+  @ApiOperation({ summary: 'Reject a pending transaction. A reason is required.' })
   @ApiOkResponse({ type: TransactionResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND' })
-  @ApiConflictResponse({ type: ApiErrorDto, description: 'INVALID_STATUS_TRANSITION, avec details.currentStatus.' })
+  @ApiConflictResponse({ type: ApiErrorDto, description: 'INVALID_STATUS_TRANSITION with details.currentStatus.' })
   async reject(
     @Param('id', ParseUUIDPipe) id: string,
     @Body() dto: RejectTransactionDto,

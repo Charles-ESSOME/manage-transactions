@@ -34,7 +34,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         {toasts.map((toast) => (
           <div className={`toast toast--${toast.tone}`} key={toast.id} role={toast.tone === 'error' ? 'alert' : 'status'}>
             <span>{toast.message}</span>
-            <button className="toast__close" type="button" aria-label="Fermer la notification" onClick={() => dismiss(toast.id)}>
+            <button className="toast__close" type="button" aria-label="Dismiss notification" onClick={() => dismiss(toast.id)}>
               <CloseIcon size={15} />
             </button>
           </div>
@@ -46,6 +46,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
 
 export function useToast(): ToastContextValue {
   const context = useContext(ToastContext);
-  if (!context) throw new Error('useToast doit être utilisé dans ToastProvider.');
+  if (!context) throw new Error('useToast must be used within ToastProvider.');
   return context;
 }

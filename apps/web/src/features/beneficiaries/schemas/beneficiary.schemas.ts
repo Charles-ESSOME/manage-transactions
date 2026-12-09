@@ -28,25 +28,25 @@ export const beneficiaryPageSchema = z.object({
 });
 
 export const createBeneficiarySchema = z.object({
-  name: z.string().trim().min(2, 'Saisissez au moins 2 caractères.').max(100, '100 caractères maximum.'),
+  name: z.string().trim().min(2, 'Enter at least 2 characters.').max(100, 'Maximum 100 characters.'),
   channel: beneficiaryChannelSchema,
-  accountNumber: z.string().trim().min(3, 'Saisissez au moins 3 caractères.').max(64, '64 caractères maximum.'),
-  provider: z.string().trim().max(80, '80 caractères maximum.').optional().or(z.literal('')),
+  accountNumber: z.string().trim().min(3, 'Enter at least 3 characters.').max(64, 'Maximum 64 characters.'),
+  provider: z.string().trim().max(80, 'Maximum 80 characters.').optional().or(z.literal('')),
   country: z
     .string()
     .trim()
     .toUpperCase()
-    .refine((value) => value === '' || /^[A-Z]{2}$/.test(value), 'Code pays ISO à 2 lettres (ex. CM).')
+    .refine((value) => value === '' || /^[A-Z]{2}$/.test(value), 'Enter a 2-letter ISO country code (e.g. CM).')
     .optional()
     .or(z.literal('')),
   email: z
     .string()
     .trim()
-    .refine((value) => value === '' || z.string().email().safeParse(value).success, 'Saisissez une adresse e-mail valide.')
-    .refine((value) => value.length <= 120, '120 caractères maximum.')
+    .refine((value) => value === '' || z.string().email().safeParse(value).success, 'Enter a valid email address.')
+    .refine((value) => value.length <= 120, 'Maximum 120 characters.')
     .optional()
     .or(z.literal('')),
-  notes: z.string().trim().max(255, '255 caractères maximum.').optional().or(z.literal('')),
+  notes: z.string().trim().max(255, 'Maximum 255 characters.').optional().or(z.literal('')),
 });
 
 export type BeneficiaryChannel = z.infer<typeof beneficiaryChannelSchema>;

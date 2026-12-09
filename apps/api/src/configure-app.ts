@@ -17,8 +17,8 @@ function flattenValidationErrors(errors: ValidationError[], parent = ''): Array<
     const field = parent ? `${parent}.${error.property}` : error.property;
     const own = Object.entries(error.constraints ?? {}).map(([rule, message]) => ({
       field,
-      // Seul message produit par le pipe lui-même, et le seul resté en anglais.
-      message: rule === 'whitelistValidation' ? `Le champ ${field} n’est pas autorisé.` : message,
+      // Keep the whitelist error explicit so clients can map it to a field.
+      message: rule === 'whitelistValidation' ? `The ${field} field is not allowed.` : message,
     }));
     const children = error.children?.length ? flattenValidationErrors(error.children, field) : [];
     return [...own, ...children];
@@ -44,7 +44,7 @@ export function configureApp(app: INestApplication): void {
     transform: true,
     exceptionFactory: (errors: ValidationError[]) => new BadRequestException({
       code: 'VALIDATION_ERROR',
-      message: 'La requête est invalide.',
+      message: 'The request is invalid.',
       details: flattenValidationErrors(errors),
     }),
   }));
@@ -52,7 +52,7 @@ export function configureApp(app: INestApplication): void {
 
   const swaggerConfig = new DocumentBuilder()
     .setTitle('Transactions API')
-    .setDescription('Création, consultation et décision des transactions. Toutes les routes sont préfixées par /api/v1.')
+    .setDescription('Create, review, and manage transactions. All routes use the /api/v1 prefix.')
     .setVersion('1.0')
     .addTag('transactions')
     .addTag('beneficiaries')

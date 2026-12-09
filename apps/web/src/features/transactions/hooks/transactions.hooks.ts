@@ -41,7 +41,7 @@ export function useCreateTransaction() {
         queryClient.invalidateQueries({ queryKey: transactionKeys.lists() }),
         queryClient.invalidateQueries({ queryKey: transactionKeys.detail(transaction.id) }),
       ]);
-      notify('Transaction créée avec succès.', 'success');
+      notify('Transaction created successfully.', 'success');
     },
   });
 }
@@ -57,7 +57,7 @@ function useDecision(id: string, decision: 'approve' | 'reject') {
         queryClient.invalidateQueries({ queryKey: transactionKeys.detail(id) }),
         queryClient.invalidateQueries({ queryKey: transactionKeys.lists() }),
       ]);
-      notify(decision === 'approve' ? 'Transaction approuvée.' : 'Transaction rejetée.', 'success');
+      notify(decision === 'approve' ? 'Transaction approved.' : 'Transaction rejected.', 'success');
     },
     onError: async (error: unknown) => {
       if (error instanceof ApiError && error.status === 409 && error.code === 'INVALID_STATUS_TRANSITION') {

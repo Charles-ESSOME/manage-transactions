@@ -4,18 +4,18 @@ import { PlusCircleIcon, ShieldIcon, TransactionsIcon, UsersIcon } from '../shar
 
 function resolveBreadcrumb(pathname: string): string[] {
   if (pathname.startsWith('/beneficiaries')) {
-    return ['Espace de travail', 'Bénéficiaires'];
+    return ['Workspace', 'Beneficiaries'];
   }
   if (pathname === '/transactions/new') {
-    return ['Espace de travail', 'Transactions', 'Nouvelle opération'];
+    return ['Workspace', 'Transactions', 'New transaction'];
   }
   if (pathname.startsWith('/transactions/success/')) {
-    return ['Espace de travail', 'Transactions', 'Confirmation'];
+    return ['Workspace', 'Transactions', 'Confirmation'];
   }
   if (pathname.startsWith('/transactions/')) {
-    return ['Espace de travail', 'Transactions', 'Détail'];
+    return ['Workspace', 'Transactions', 'Details'];
   }
-  return ['Espace de travail', 'Transactions'];
+  return ['Workspace', 'Transactions'];
 }
 
 export function AppLayout() {
@@ -27,17 +27,17 @@ export function AppLayout() {
 
   return (
     <div className="app-shell">
-      <aside className="sidebar" aria-label="Navigation latérale">
-        <NavLink className="brand" to="/transactions" aria-label="Ejara, accueil">
+      <aside className="sidebar" aria-label="Sidebar navigation">
+        <NavLink className="brand" to="/transactions" aria-label="Ejara home">
           <img className="brand__logo" src="/ejara_logo.jpeg" alt="" aria-hidden="true" />
           <span className="brand__text">
             <strong>Ejara</strong>
-            <span>Console opérations</span>
+            <span>Operations console</span>
           </span>
         </NavLink>
 
-        <div className="sidebar__section-label">ESPACE DE TRAVAIL</div>
-        <nav className="sidebar__nav" aria-label="Navigation principale">
+        <div className="sidebar__section-label">WORKSPACE</div>
+        <nav className="sidebar__nav" aria-label="Main navigation">
           <NavLink
             className={`nav-link${isTransactionsRoute ? ' nav-link--active' : ''}`}
             to="/transactions"
@@ -50,15 +50,15 @@ export function AppLayout() {
             to="/beneficiaries"
           >
             <UsersIcon className="nav-link__icon" size={18} />
-            <span>Bénéficiaires</span>
+            <span>Beneficiaries</span>
           </NavLink>
           <NavLink
             className={`nav-link nav-link--secondary${isNewRoute ? ' nav-link--active' : ''}`}
             to="/transactions/new"
           >
             <PlusCircleIcon className="nav-link__icon" size={18} />
-            <span className="nav-link__label-full">Nouvelle opération</span>
-            <span className="nav-link__label-compact">Créer</span>
+            <span className="nav-link__label-full">New transaction</span>
+            <span className="nav-link__label-compact">Create</span>
           </NavLink>
         </nav>
 
@@ -66,8 +66,8 @@ export function AppLayout() {
           <div className="sidebar__status-card">
             <span className="environment-indicator" aria-hidden="true" />
             <div className="sidebar__status-copy">
-              <strong>Registre actif</strong>
-              <span>Base PostgreSQL</span>
+              <strong>Ledger active</strong>
+              <span>PostgreSQL database</span>
             </div>
             <span className="sidebar__version">v1</span>
           </div>
@@ -76,7 +76,7 @@ export function AppLayout() {
 
       <div className="main-column">
         <header className="topbar">
-          <nav className="topbar__crumb" aria-label="Fil d’Ariane">
+          <nav className="topbar__crumb" aria-label="Breadcrumb">
             {crumbs.map((crumb, index) => (
               <Fragment key={crumb}>
                 {index > 0 && <span className="topbar__sep" aria-hidden="true">/</span>}
@@ -87,19 +87,19 @@ export function AppLayout() {
           <div className="topbar__right">
             <span className="secure-label">
               <ShieldIcon size={14} />
-              <span>Console opérations</span>
+              <span>Operations console</span>
             </span>
-            <span className="avatar" aria-label="Espace opérations">OP</span>
+            <span className="avatar" aria-label="Operations workspace">OP</span>
           </div>
         </header>
 
-        <main className="page-content" id="contenu">
+        <main className="page-content" id="content">
           <Outlet />
         </main>
 
         <footer className="page-footer">
-          <span>Ejara Opérations</span>
-          <span>Données actualisées depuis le registre des transactions</span>
+          <span>Ejara Operations</span>
+          <span>Data updated from the transaction ledger</span>
         </footer>
       </div>
     </div>

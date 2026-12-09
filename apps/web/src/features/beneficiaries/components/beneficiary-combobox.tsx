@@ -141,14 +141,14 @@ export function BeneficiaryCombobox({
             return;
           }
         }
-        setInlineServerError(error instanceof Error ? error.message : 'Impossible de créer le bénéficiaire.');
+        setInlineServerError(error instanceof Error ? error.message : 'Unable to create the beneficiary.');
       },
     });
   }
 
   if (selectedBeneficiary) {
     return (
-      <div className="beneficiary-selected-card" role="group" aria-label="Bénéficiaire sélectionné">
+      <div className="beneficiary-selected-card" role="group" aria-label="Selected beneficiary">
         <div className="beneficiary-selected-card__icon" aria-hidden="true">
           <UsersIcon size={17} />
         </div>
@@ -164,7 +164,7 @@ export function BeneficiaryCombobox({
           </small>
         </div>
         <button className="button button--secondary beneficiary-selected-card__change" type="button" onClick={handleClearSelection}>
-          Changer
+          Change
         </button>
       </div>
     );
@@ -185,7 +185,7 @@ export function BeneficiaryCombobox({
           aria-controls={`${id}-listbox`}
           aria-invalid={invalid}
           aria-describedby={describedBy}
-          placeholder="Rechercher un bénéficiaire ou saisir un nom…"
+          placeholder="Search beneficiaries or enter a name…"
           value={value}
           onFocus={() => setOpen(true)}
           onChange={(event) => {
@@ -199,7 +199,7 @@ export function BeneficiaryCombobox({
           <button
             className="beneficiary-combobox__clear"
             type="button"
-            aria-label="Effacer le bénéficiaire"
+            aria-label="Clear beneficiary"
             onClick={() => {
               onChangeText('');
               onSelectBeneficiary(null);
@@ -212,7 +212,7 @@ export function BeneficiaryCombobox({
       </div>
 
       {open && !inlineOpen && (
-        <div className="beneficiary-combobox__popover" id={`${id}-listbox`} role="listbox" aria-label="Suggestions de bénéficiaires">
+        <div className="beneficiary-combobox__popover" id={`${id}-listbox`} role="listbox" aria-label="Beneficiary suggestions">
           {(!exactMatch || trimmed.length === 0) && (
             <button
               className="beneficiary-combobox__create-trigger"
@@ -222,14 +222,14 @@ export function BeneficiaryCombobox({
               <PlusCircleIcon size={16} />
               <span>
                 {trimmed.length >= 2
-                  ? `Créer « ${trimmed} » comme nouveau bénéficiaire`
-                  : 'Créer un nouveau bénéficiaire'}
+                  ? `Create “${trimmed}” as a new beneficiary`
+                  : 'Create a new beneficiary'}
               </span>
             </button>
           )}
 
           {beneficiariesQuery.isPending && items.length === 0 && (
-            <div className="beneficiary-combobox__empty">Recherche des bénéficiaires…</div>
+            <div className="beneficiary-combobox__empty">Searching beneficiaries…</div>
           )}
 
           {items.map((item) => (
@@ -251,20 +251,20 @@ export function BeneficiaryCombobox({
 
           {!beneficiariesQuery.isPending && items.length === 0 && (
             <div className="beneficiary-combobox__empty">
-              {trimmed ? `Aucun bénéficiaire enregistré pour « ${trimmed} ».` : 'Aucun bénéficiaire enregistré.'}
+              {trimmed ? `No saved beneficiary found for “${trimmed}”.` : 'No saved beneficiaries.'}
             </div>
           )}
         </div>
       )}
 
       {inlineOpen && (
-        <div className="inline-beneficiary-box" role="region" aria-label="Création rapide de bénéficiaire">
+        <div className="inline-beneficiary-box" role="region" aria-label="Quick beneficiary creation">
           <div className="inline-beneficiary-box__header">
-            <strong>Nouveau bénéficiaire</strong>
+            <strong>New beneficiary</strong>
             <button
               className="inline-beneficiary-box__close"
               type="button"
-              aria-label="Annuler la création du bénéficiaire"
+              aria-label="Cancel beneficiary creation"
               onClick={() => setInlineOpen(false)}
             >
               <CloseIcon size={15} />
@@ -273,7 +273,7 @@ export function BeneficiaryCombobox({
 
           <div className="inline-beneficiary-box__grid">
             <div className="field">
-              <label htmlFor={`${id}-inline-name`}>Nom complet <span aria-hidden="true">*</span></label>
+              <label htmlFor={`${id}-inline-name`}>Full name <span aria-hidden="true">*</span></label>
               <input
                 id={`${id}-inline-name`}
                 type="text"
@@ -291,7 +291,7 @@ export function BeneficiaryCombobox({
             <div className="field">
               <SelectField
                 id={`${id}-inline-channel`}
-                label="Canal"
+                label="Channel"
                 required
                 value={inlineChannel}
                 options={channelOptions}
@@ -318,7 +318,7 @@ export function BeneficiaryCombobox({
 
             <div className="field">
               <label htmlFor={`${id}-inline-provider`}>
-                Opérateur <span className="optional-label">Optionnel</span>
+                Provider <span className="optional-label">Optional</span>
               </label>
               <input
                 id={`${id}-inline-provider`}
@@ -333,7 +333,7 @@ export function BeneficiaryCombobox({
             <div className="field">
               <SelectField
                 id={`${id}-inline-country`}
-                label="Pays"
+                label="Country"
                 value={inlineCountry}
                 options={countryOptions}
                 onChange={setInlineCountry}
@@ -350,7 +350,7 @@ export function BeneficiaryCombobox({
               disabled={createMutation.isPending}
               onClick={() => setInlineOpen(false)}
             >
-              Annuler
+              Cancel
             </button>
             <button
               className="button button--primary"
@@ -359,7 +359,7 @@ export function BeneficiaryCombobox({
               onClick={submitInlineBeneficiary}
             >
               <CheckIcon size={15} />
-              {createMutation.isPending ? 'Validation…' : 'Valider le bénéficiaire'}
+              {createMutation.isPending ? 'Saving…' : 'Save beneficiary'}
             </button>
           </div>
         </div>

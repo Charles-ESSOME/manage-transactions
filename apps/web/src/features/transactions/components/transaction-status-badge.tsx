@@ -1,9 +1,9 @@
 import type { TransactionStatus } from '../schemas/transaction.schemas';
 
 const labels: Record<TransactionStatus, string> = {
-  PENDING: 'En attente',
-  APPROVED: 'Approuvée',
-  REJECTED: 'Rejetée',
+  PENDING: 'Pending',
+  APPROVED: 'Approved',
+  REJECTED: 'Rejected',
 };
 
 export function TransactionStatusBadge({ status }: { status: TransactionStatus }) {

@@ -149,7 +149,7 @@ describe('Transaction decisions (e2e)', () => {
       .send({ ...payload, amount: '126.50' }).expect(422);
 
     expect(response.body.error.code).toBe('IDEMPOTENCY_KEY_REUSED');
-    expect(response.body.error.message).toContain('déjà été utilisée');
+    expect(response.body.error.message).toContain('already been used');
     expect(response.body.error.message).not.toContain('duplicate key');
     expect(await database.getRepository(Transaction).count()).toBe(1);
     expect(await database.getRepository(TransactionStatusHistory).count()).toBe(1);

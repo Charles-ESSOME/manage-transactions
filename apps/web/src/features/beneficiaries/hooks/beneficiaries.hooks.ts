@@ -41,7 +41,7 @@ export function useCreateBeneficiary() {
     mutationFn: (input: CreateBeneficiaryInput) => createBeneficiary(input),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: beneficiaryKeys.all });
-      notify(`Bénéficiaire « ${created.name} » enregistré.`);
+      notify(`Beneficiary “${created.name}” saved.`);
     },
     onError: (error) => {
       notify(errorMessage(error), 'error');
@@ -58,7 +58,7 @@ export function useUpdateBeneficiary() {
     onSuccess: (updated) => {
       void queryClient.invalidateQueries({ queryKey: beneficiaryKeys.all });
       void queryClient.invalidateQueries({ queryKey: ['transactions'] });
-      notify(`Bénéficiaire « ${updated.name} » mis à jour.`);
+      notify(`Beneficiary “${updated.name}” updated.`);
     },
     onError: (error) => {
       notify(errorMessage(error), 'error');
@@ -74,7 +74,7 @@ export function useDeleteBeneficiary() {
     mutationFn: (id: string) => deleteBeneficiary(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: beneficiaryKeys.all });
-      notify('Bénéficiaire supprimé.');
+      notify('Beneficiary deleted.');
     },
     onError: (error) => {
       notify(errorMessage(error), 'error');

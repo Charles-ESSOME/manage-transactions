@@ -8,20 +8,20 @@ type ErrorDetails = ValidationDetail[] | Record<string, unknown> | null;
 /** Un identifiant de corrélation fourni par le client n'est accepté que s'il est inoffensif. */
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,64}$/;
 
-/** Chaque statut HTTP exposé par l'API a un code métier stable et un message en français. */
+/** Each exposed HTTP status maps to a stable error code and an English message. */
 const STATUS_CODES: Partial<Record<number, { code: string; message: string }>> = {
-  [HttpStatus.BAD_REQUEST]: { code: 'VALIDATION_ERROR', message: 'La requête est invalide.' },
-  [HttpStatus.NOT_FOUND]: { code: 'NOT_FOUND', message: 'Ressource introuvable.' },
-  [HttpStatus.METHOD_NOT_ALLOWED]: { code: 'METHOD_NOT_ALLOWED', message: 'Méthode non autorisée sur cette ressource.' },
-  [HttpStatus.CONFLICT]: { code: 'CONFLICT', message: 'La ressource est dans un état incompatible.' },
-  [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Le type de contenu envoyé n’est pas supporté.' },
-  [HttpStatus.PAYLOAD_TOO_LARGE]: { code: 'PAYLOAD_TOO_LARGE', message: 'Le corps de la requête dépasse la taille autorisée.' },
-  [HttpStatus.UNPROCESSABLE_ENTITY]: { code: 'UNPROCESSABLE_ENTITY', message: 'La requête ne peut pas être traitée.' },
-  [HttpStatus.TOO_MANY_REQUESTS]: { code: 'RATE_LIMITED', message: 'Trop de requêtes, réessayez dans un instant.' },
-  [HttpStatus.SERVICE_UNAVAILABLE]: { code: 'SERVICE_UNAVAILABLE', message: 'Service temporairement indisponible.' },
+  [HttpStatus.BAD_REQUEST]: { code: 'VALIDATION_ERROR', message: 'The request is invalid.' },
+  [HttpStatus.NOT_FOUND]: { code: 'NOT_FOUND', message: 'Resource not found.' },
+  [HttpStatus.METHOD_NOT_ALLOWED]: { code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed for this resource.' },
+  [HttpStatus.CONFLICT]: { code: 'CONFLICT', message: 'The resource is in an incompatible state.' },
+  [HttpStatus.UNSUPPORTED_MEDIA_TYPE]: { code: 'UNSUPPORTED_MEDIA_TYPE', message: 'The submitted content type is not supported.' },
+  [HttpStatus.PAYLOAD_TOO_LARGE]: { code: 'PAYLOAD_TOO_LARGE', message: 'The request body exceeds the allowed size.' },
+  [HttpStatus.UNPROCESSABLE_ENTITY]: { code: 'UNPROCESSABLE_ENTITY', message: 'The request cannot be processed.' },
+  [HttpStatus.TOO_MANY_REQUESTS]: { code: 'RATE_LIMITED', message: 'Too many requests. Please try again shortly.' },
+  [HttpStatus.SERVICE_UNAVAILABLE]: { code: 'SERVICE_UNAVAILABLE', message: 'Service temporarily unavailable.' },
 };
 
-const INTERNAL = { code: 'INTERNAL_ERROR', message: 'Une erreur inattendue est survenue.' };
+const INTERNAL = { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred.' };
 
 function resolveNativeStatus(exception: unknown): number {
   if (typeof exception !== 'object' || exception === null) return HttpStatus.INTERNAL_SERVER_ERROR;
@@ -50,7 +50,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     let { code, message } = status >= HttpStatus.INTERNAL_SERVER_ERROR
       ? INTERNAL
-      : STATUS_CODES[status] ?? { code: 'REQUEST_FAILED', message: 'La requête a échoué.' };
+      : STATUS_CODES[status] ?? { code: 'REQUEST_FAILED', message: 'The request failed.' };
     let details: ErrorDetails = null;
 
     if (status < HttpStatus.INTERNAL_SERVER_ERROR && typeof payload === 'object' && payload !== null) {

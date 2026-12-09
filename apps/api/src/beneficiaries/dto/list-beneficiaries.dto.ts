@@ -10,28 +10,28 @@ export class ListBeneficiariesDto {
   @ApiPropertyOptional({ minimum: 1, maximum: MAX_PAGE, default: 1 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'page doit être un entier.' })
-  @Min(1, { message: 'page doit valoir au moins 1.' })
-  @Max(MAX_PAGE, { message: `page ne peut pas dépasser ${MAX_PAGE}.` })
+  @IsInt({ message: 'page must be an integer.' })
+  @Min(1, { message: 'page must be at least 1.' })
+  @Max(MAX_PAGE, { message: `page cannot exceed ${MAX_PAGE}.` })
   page = 1;
 
   @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 20 })
   @IsOptional()
   @Type(() => Number)
-  @IsInt({ message: 'limit doit être un entier.' })
-  @Min(1, { message: 'limit doit valoir au moins 1.' })
-  @Max(100, { message: 'limit ne peut pas dépasser 100.' })
+  @IsInt({ message: 'limit must be an integer.' })
+  @Min(1, { message: 'limit must be at least 1.' })
+  @Max(100, { message: 'limit cannot exceed 100.' })
   limit = 20;
 
-  @ApiPropertyOptional({ maxLength: MAX_SEARCH_LENGTH, description: 'Recherche sur le nom, le compte, le prestataire et l’email.' })
+  @ApiPropertyOptional({ maxLength: MAX_SEARCH_LENGTH, description: 'Search by name, account number, provider, or email.' })
   @IsOptional()
   @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
   @IsString()
-  @MaxLength(MAX_SEARCH_LENGTH, { message: `q ne peut pas dépasser ${MAX_SEARCH_LENGTH} caractères.` })
+  @MaxLength(MAX_SEARCH_LENGTH, { message: `q cannot exceed ${MAX_SEARCH_LENGTH} characters.` })
   q?: string;
 
   @ApiPropertyOptional({ enum: BeneficiaryChannel })
   @IsOptional()
-  @IsEnum(BeneficiaryChannel, { message: 'channel doit valoir MOBILE_MONEY, BANK, WALLET ou CASH.' })
+  @IsEnum(BeneficiaryChannel, { message: 'channel must be MOBILE_MONEY, BANK, WALLET, or CASH.' })
   channel?: BeneficiaryChannel;
 }

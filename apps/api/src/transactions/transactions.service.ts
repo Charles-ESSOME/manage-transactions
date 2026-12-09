@@ -26,7 +26,7 @@ export class TransactionsService {
         if (!resolvedBeneficiary) {
           throw new NotFoundException({
             code: 'NOT_FOUND',
-            message: 'Le bénéficiaire sélectionné est introuvable.',
+            message: 'The selected beneficiary was not found.',
             details: null,
           });
         }
@@ -52,9 +52,9 @@ export class TransactionsService {
       const repository = manager.getRepository(Transaction);
 
       if (!insertedId) {
-        if (idempotencyKey === undefined) throw new Error("L'insertion n'a renvoyé aucune ligne alors qu'aucune clé d'idempotence n'était fournie.");
+        if (idempotencyKey === undefined) throw new Error('Insert returned no row without an idempotency key.');
         const existing = await repository.findOne({ where: { idempotency_key: idempotencyKey }, relations: { beneficiary: true } });
-        if (!existing) throw new Error("La ligne en conflit d'idempotence n'a pas pu être relue.");
+        if (!existing) throw new Error('The idempotency conflict row could not be reloaded.');
 
         const sameRequest = existing.type === dto.type
           && this.normalizeAmount(existing.amount) === normalizedAmount
@@ -65,7 +65,7 @@ export class TransactionsService {
         if (!sameRequest) {
           throw new UnprocessableEntityException({
             code: 'IDEMPOTENCY_KEY_REUSED',
-            message: 'Cette clé d’idempotence a déjà été utilisée pour une autre transaction.',
+            message: 'This idempotency key has already been used for a different transaction.',
             details: null,
           });
         }
@@ -146,7 +146,7 @@ export class TransactionsService {
         if (!current) throw new NotFoundException();
         throw new ConflictException({
           code: 'INVALID_STATUS_TRANSITION',
-          message: `Cette transaction est déjà ${current.status === TransactionStatus.APPROVED ? 'approuvée' : 'rejetée'} : aucune autre décision n'est possible.`,
+          message: `This transaction has already been ${current.status === TransactionStatus.APPROVED ? 'approved' : 'rejected'}; no further decision is allowed.`,
           details: { currentStatus: current.status },
         });
       }

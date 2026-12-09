@@ -4,6 +4,6 @@ import { App } from './app/App';
 import './styles.css';
 
 const rootElement = document.getElementById('root');
-if (!rootElement) throw new Error('Élément #root absent du document.');
+if (!rootElement) throw new Error('Missing #root element in document.');
 
 createRoot(rootElement).render(<StrictMode><App /></StrictMode>);

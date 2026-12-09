@@ -17,57 +17,57 @@ function page(overrides: Partial<TransactionPage['meta']> = {}, data: Transactio
 
 // Pas de remise à zéro globale du mock : chaque test pose sa propre implémentation, et un
 // \$mockReset\$ entre deux rendus laisse le cache rappeler une implémentation déjà remplacée.
-describe('TransactionsPage — les quatre états de la liste', () => {
-  it('affiche un squelette pendant le chargement', async () => {
+describe('TransactionsPage list states', () => {
+  it('shows a skeleton while loading', async () => {
     getTransactions.mockResolvedValue(page());
     renderWithProviders(<TransactionsPage />);
 
     // Le premier rendu est synchrone et la requête est encore en attente.
-    expect(screen.getByRole('status', { name: /chargement des transactions/i })).toBeInTheDocument();
+    expect(screen.getByRole('status', { name: /loading transactions/i })).toBeInTheDocument();
 
     // On laisse la requête aboutir : une promesse en suspens laisserait le test fuiter.
-    await screen.findByRole('heading', { name: 'Aucune transaction' });
-    expect(screen.queryByRole('status', { name: /chargement des transactions/i })).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'No transactions yet' });
+    expect(screen.queryByRole('status', { name: /loading transactions/i })).not.toBeInTheDocument();
   });
 
-  it('affiche le message du serveur et un bouton Réessayer en cas d’erreur', async () => {
+  it('shows the server message and a retry button on error', async () => {
     // Le rejet doit naître à l'appel de la requête, pas à la construction du test :
     // une promesse rejetée créée d'avance est signalée comme non gérée.
     getTransactions.mockImplementation(async () => {
-      throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Service temporairement indisponible.', null);
+      throw new ApiError(503, 'SERVICE_UNAVAILABLE', 'Service temporarily unavailable.', null);
     });
     renderWithProviders(<TransactionsPage />);
 
     const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('Service temporairement indisponible.');
-    expect(screen.getByRole('button', { name: /réessayer/i })).toBeInTheDocument();
+    expect(alert).toHaveTextContent('Service temporarily unavailable.');
+    expect(screen.getByRole('button', { name: /try again/i })).toBeInTheDocument();
   });
 
-  it('distingue le registre vide, avec un appel à créer une transaction', async () => {
+  it('distinguishes an empty ledger and links to transaction creation', async () => {
     getTransactions.mockResolvedValue(page());
     renderWithProviders(<TransactionsPage />);
-    expect(await screen.findByRole('heading', { name: 'Aucune transaction' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Nouvelle transaction' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /réinitialiser/i })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No transactions yet' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Create your first transaction' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /reset/i })).not.toBeInTheDocument();
   });
 
-  it('distingue l’absence de résultat pour une recherche, avec une réinitialisation', async () => {
+  it('distinguishes an empty search result and offers to reset filters', async () => {
     getTransactions.mockResolvedValue(page());
-    renderWithProviders(<TransactionsPage />, { route: '/transactions?q=introuvable' });
-    expect(await screen.findByRole('heading', { name: /aucun résultat pour « introuvable »/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /réinitialiser les filtres/i })).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: 'Nouvelle transaction' })).not.toBeInTheDocument();
+    renderWithProviders(<TransactionsPage />, { route: '/transactions?q=not-found' });
+    expect(await screen.findByRole('heading', { name: /no results for “not-found”/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /reset filters/i })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Create your first transaction' })).not.toBeInTheDocument();
   });
 
-  it('ne prétend pas que le registre est vide au-delà de la dernière page', async () => {
+  it('does not claim that the ledger is empty beyond the last page', async () => {
     getTransactions.mockResolvedValue(page({ page: 999, total: 105, totalPages: 6 }));
     renderWithProviders(<TransactionsPage />, { route: '/transactions?page=999' });
-    expect(await screen.findByRole('heading', { name: /cette page n’existe plus/i })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Aucune transaction' })).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByRole('button', { name: /aller à la page 6/i })).toBeInTheDocument());
+    expect(await screen.findByRole('heading', { name: /this page is no longer available/i })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'No transactions yet' })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('button', { name: /go to page 6/i })).toBeInTheDocument());
   });
 
-  it('numérote chaque ligne selon la page courante et le total des résultats', async () => {
+  it('numbers each row according to the current page and result count', async () => {
     getTransactions.mockResolvedValue(
       page(
         { page: 2, limit: 20, total: 42, totalPages: 3 },

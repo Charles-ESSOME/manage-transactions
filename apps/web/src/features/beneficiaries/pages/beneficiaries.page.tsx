@@ -38,7 +38,7 @@ function parseChannel(value: string | null): BeneficiaryChannel | '' {
 }
 
 export function BeneficiariesPage() {
-  useDocumentTitle('Bénéficiaires');
+  useDocumentTitle('Beneficiaries');
   const [searchParams, setSearchParams] = useSearchParams();
   const showTable = useMediaQuery(TABLE_BREAKPOINT);
   const page = positiveInteger(searchParams.get('page'), 1);
@@ -124,22 +124,22 @@ export function BeneficiariesPage() {
     <div className="page-stack page-stack--list">
       <header className="page-heading">
         <div className="page-heading__copy">
-          <div className="eyebrow">ANNUAIRE TIERS</div>
-          <h1>Bénéficiaires</h1>
-          <p>{total} bénéficiaire{total === 1 ? '' : 's'} enregistré{total === 1 ? '' : 's'}.</p>
+          <div className="eyebrow">BENEFICIARY DIRECTORY</div>
+          <h1>Beneficiaries</h1>
+          <p>{total} {total === 1 ? 'beneficiary' : 'beneficiaries'} in the directory.</p>
         </div>
         <button className="button button--primary new-transaction" type="button" onClick={openCreate}>
-          <PlusIcon size={16} /> Nouveau bénéficiaire
+          <PlusIcon size={16} /> New beneficiary
         </button>
       </header>
 
       <section className="panel transactions-panel" aria-labelledby="beneficiaries-heading">
         <div className="panel__heading">
           <div>
-            <h2 id="beneficiaries-heading">Répertoire des bénéficiaires</h2>
-            <p>Créez, modifiez et sélectionnez vos bénéficiaires lors des opérations.</p>
+            <h2 id="beneficiaries-heading">Beneficiary directory</h2>
+            <p>Create, edit, and select beneficiaries when recording transactions.</p>
           </div>
-          {data && <span className="count-pill">{total} résultat{total === 1 ? '' : 's'}</span>}
+          {data && <span className="count-pill">{total} result{total === 1 ? '' : 's'}</span>}
         </div>
 
         <div className="toolbar toolbar--beneficiaries">
@@ -147,24 +147,24 @@ export function BeneficiariesPage() {
             <span className="search-field__icon" aria-hidden="true">
               <SearchIcon size={17} />
             </span>
-            <label className="sr-only" htmlFor="beneficiary-search">Rechercher un bénéficiaire</label>
+            <label className="sr-only" htmlFor="beneficiary-search">Search beneficiaries</label>
             <input
               id="beneficiary-search"
               value={searchValue}
               onChange={(event) => setSearchValue(event.target.value)}
               maxLength={100}
-              placeholder="Nom, compte, opérateur, e-mail…"
+              placeholder="Name, account, provider, email…"
               type="search"
             />
             {searchValue && (
-              <button className="search-field__clear" type="button" aria-label="Effacer la recherche" onClick={() => setSearchValue('')}>
+              <button className="search-field__clear" type="button" aria-label="Clear search" onClick={() => setSearchValue('')}>
                 <CloseIcon size={16} />
               </button>
             )}
           </div>
           <SelectField
             id="beneficiary-channel-filter"
-            label="Filtrer par canal"
+            label="Filter by channel"
             labelClassName="sr-only"
             className="select-field--toolbar"
             value={channel}
@@ -177,14 +177,14 @@ export function BeneficiariesPage() {
 
         {beneficiaries.isError && (
           <ErrorPanel
-            message={beneficiaries.error instanceof ApiError ? beneficiaries.error.message : 'Une erreur inattendue est survenue.'}
+            message={beneficiaries.error instanceof ApiError ? beneficiaries.error.message : 'An unexpected error occurred.'}
             onRetry={() => void beneficiaries.refetch()}
           />
         )}
 
         {beneficiaries.isFetching && beneficiaries.isPlaceholderData && (
           <div className="updating-indicator" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" /> Mise à jour du répertoire…
+            <span className="spinner" aria-hidden="true" /> Updating the directory…
           </div>
         )}
 
@@ -192,16 +192,16 @@ export function BeneficiariesPage() {
           <div className={`table-wrap${beneficiaries.isPlaceholderData ? ' table-wrap--updating' : ''}`} aria-busy={beneficiaries.isFetching}>
             <table className="transaction-table beneficiary-table">
               <caption className="sr-only">
-                Bénéficiaires, page {page} sur {totalPages}.
+                Beneficiaries, page {page} of {totalPages}.
               </caption>
               <thead>
                 <tr>
-                  <th className="col-row-number" scope="col"><span aria-hidden="true">#</span><span className="sr-only">Numéro</span></th>
-                  <th scope="col">Bénéficiaire</th>
-                  <th scope="col">Canal</th>
-                  <th scope="col">Compte / Numéro</th>
-                  <th scope="col">Opérateur / Pays</th>
-                  <th className="align-right" scope="col">Opérations</th>
+                  <th className="col-row-number" scope="col"><span aria-hidden="true">#</span><span className="sr-only">Number</span></th>
+                  <th scope="col">Beneficiary</th>
+                  <th scope="col">Channel</th>
+                  <th scope="col">Account / Number</th>
+                  <th scope="col">Provider / Country</th>
+                  <th className="align-right" scope="col">Transactions</th>
                   <th scope="col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
@@ -232,21 +232,21 @@ export function BeneficiariesPage() {
                                 disabled={deleteMutation.isPending}
                                 onClick={() => confirmDelete(item.id)}
                               >
-                                Confirmer
+                                Confirm
                               </button>
                               <button className="row-action" type="button" onClick={() => setConfirmDeleteId(null)}>
-                                Annuler
+                                Cancel
                               </button>
                             </>
                           ) : (
                             <>
                               <Link className="row-action" to={`/transactions/new?beneficiaryId=${item.id}`}>
-                                Opération <ArrowUpRightIcon size={13} />
+                                Transaction <ArrowUpRightIcon size={13} />
                               </Link>
                               <button
                                 className="icon-button"
                                 type="button"
-                                aria-label={`Modifier ${item.name}`}
+                                aria-label={`Edit ${item.name}`}
                                 onClick={() => openEdit(item)}
                               >
                                 <EditIcon size={15} />
@@ -255,8 +255,8 @@ export function BeneficiariesPage() {
                                 className="icon-button icon-button--danger"
                                 type="button"
                                 disabled={item.transactionsCount > 0}
-                                title={item.transactionsCount > 0 ? 'Bénéficiaire rattaché à des transactions' : `Supprimer ${item.name}`}
-                                aria-label={`Supprimer ${item.name}`}
+                                title={item.transactionsCount > 0 ? 'Beneficiary is linked to transactions' : `Delete ${item.name}`}
+                                aria-label={`Delete ${item.name}`}
                                 onClick={() => setConfirmDeleteId(item.id)}
                               >
                                 <TrashIcon size={15} />
@@ -272,7 +272,7 @@ export function BeneficiariesPage() {
             </table>
           </div>
         ) : (
-          <ul className={`transaction-cards${beneficiaries.isPlaceholderData ? ' transaction-cards--updating' : ''}`} aria-label="Bénéficiaires">
+          <ul className={`transaction-cards${beneficiaries.isPlaceholderData ? ' transaction-cards--updating' : ''}`} aria-label="Beneficiaries">
             {rows.map((item, index) => {
               const rowNumber = startRank + index + 1;
               const isConfirming = confirmDeleteId === item.id;
@@ -287,7 +287,7 @@ export function BeneficiariesPage() {
                   </div>
                   <div className="beneficiary-card__account">{item.accountNumber}</div>
                   <div className="beneficiary-card__meta">
-                    <span>{[item.provider, item.country, `${item.transactionsCount} op.`].filter(Boolean).join(' · ')}</span>
+                    <span>{[item.provider, item.country, `${item.transactionsCount} tx.`].filter(Boolean).join(' · ')}</span>
                   </div>
                   <div className="beneficiary-card__actions">
                     {isConfirming ? (
@@ -298,23 +298,23 @@ export function BeneficiariesPage() {
                           disabled={deleteMutation.isPending}
                           onClick={() => confirmDelete(item.id)}
                         >
-                          Confirmer la suppression
+                          Confirm deletion
                         </button>
                         <button className="row-action" type="button" onClick={() => setConfirmDeleteId(null)}>
-                          Annuler
+                          Cancel
                         </button>
                       </>
                     ) : (
                       <>
                         <Link className="row-action" to={`/transactions/new?beneficiaryId=${item.id}`}>
-                          Nouvelle opération <ArrowUpRightIcon size={13} />
+                          New transaction <ArrowUpRightIcon size={13} />
                         </Link>
                         <button className="row-action" type="button" onClick={() => openEdit(item)}>
-                          Modifier
+                          Edit
                         </button>
                         {item.transactionsCount === 0 && (
                           <button className="row-action row-action--danger" type="button" onClick={() => setConfirmDeleteId(item.id)}>
-                            Supprimer
+                            Delete
                           </button>
                         )}
                       </>
@@ -333,44 +333,44 @@ export function BeneficiariesPage() {
             </span>
             <h2>
               {beyondLastPage
-                ? 'Cette page n’existe plus'
+                ? 'This page is no longer available'
                 : q.trim()
-                  ? `Aucun résultat pour « ${q.trim()} »`
+                  ? `No results for “${q.trim()}”`
                   : channel
-                    ? `Aucun bénéficiaire « ${channelLabels[channel]} »`
-                    : 'Aucun bénéficiaire'}
+                    ? `No ${channelLabels[channel].toLowerCase()} beneficiaries`
+                    : 'No beneficiaries yet'}
             </h2>
             <p>
               {beyondLastPage
-                ? `Le répertoire ne compte que ${totalPages} page${totalPages === 1 ? '' : 's'}.`
+                ? `There ${totalPages === 1 ? 'is' : 'are'} only ${totalPages} page${totalPages === 1 ? '' : 's'} in the directory.`
                 : hasFilters
-                  ? 'Essayez une autre recherche ou réinitialisez les filtres.'
-                  : 'Enregistrez vos bénéficiaires récurrents pour accélérer la saisie des transactions.'}
+                  ? 'Try another search or reset the filters.'
+                  : 'Save recurring beneficiaries to make transaction entry faster.'}
             </p>
             {beyondLastPage ? (
               <button className="button button--primary" type="button" onClick={() => changePage(totalPages)}>
-                Aller à la page {totalPages}
+                Go to page {totalPages}
               </button>
             ) : hasFilters ? (
               <button className="button button--secondary" type="button" onClick={resetFilters}>
-                Réinitialiser les filtres
+                Reset filters
               </button>
             ) : (
               <button className="button button--primary" type="button" onClick={openCreate}>
-                Nouveau bénéficiaire
+                Add your first beneficiary
               </button>
             )}
           </div>
         )}
 
         {!beneficiaries.isError && data && (
-          <nav className="pagination" aria-label="Pagination des bénéficiaires">
+          <nav className="pagination" aria-label="Beneficiary pagination">
             <button className="button button--secondary pagination__button" type="button" onClick={() => changePage(page - 1)} disabled={page <= 1}>
-              Précédent
+              Previous
             </button>
-            <span aria-live="polite">Page <strong>{page}</strong> sur <strong>{totalPages}</strong>, {total} résultat{total === 1 ? '' : 's'}</span>
+            <span aria-live="polite">Page <strong>{page}</strong> of <strong>{totalPages}</strong>, {total} result{total === 1 ? '' : 's'}</span>
             <button className="button button--secondary pagination__button" type="button" onClick={() => changePage(page + 1)} disabled={page >= totalPages}>
-              Suivant
+              Next
             </button>
           </nav>
         )}

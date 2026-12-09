@@ -10,7 +10,7 @@ const envSchema = z.object({
     } catch {
       return false;
     }
-  }, 'VITE_API_URL doit être un chemin relatif ou une URL HTTP(S) valide.'),
+  }, 'VITE_API_URL must be a relative path or a valid HTTP(S) URL.'),
 });
 const { VITE_API_URL } = envSchema.parse(import.meta.env);
 const API_BASE_URL = VITE_API_URL.replace(/\/$/, '');
@@ -45,8 +45,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     } catch (error: unknown) {
       if (signal?.aborted) throw error;
       const message = timedOut
-        ? 'La requête a dépassé le délai autorisé. Réessayez.'
-        : 'Impossible de joindre le serveur. Vérifiez votre connexion puis réessayez.';
+        ? 'The request timed out. Please try again.'
+        : 'Unable to reach the server. Check your connection and try again.';
       throw new ApiError(0, 'NETWORK_ERROR', message, null);
     }
 
@@ -54,7 +54,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     try {
       return await response.json() as T;
     } catch {
-      throw new ApiError(response.status, 'INVALID_RESPONSE', 'La réponse du serveur est invalide.', null);
+      throw new ApiError(response.status, 'INVALID_RESPONSE', 'The server returned an invalid response.', null);
     }
   } finally {
     clearTimeout(timeout);
@@ -65,7 +65,7 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
 export function parseApiPayload<T>(schema: z.ZodType<T>, payload: unknown): T {
   const result = schema.safeParse(payload);
   if (!result.success) {
-    throw new ApiError(200, 'INVALID_RESPONSE', 'La réponse du serveur ne correspond pas au contrat attendu.', result.error.issues);
+    throw new ApiError(200, 'INVALID_RESPONSE', 'The server response does not match the expected contract.', result.error.issues);
   }
   return result.data;
 }

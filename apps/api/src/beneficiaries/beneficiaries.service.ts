@@ -40,7 +40,7 @@ export class BeneficiariesService {
       if (isPgErrorCode(error, '23505')) {
         throw new ConflictException({
           code: 'BENEFICIARY_ALREADY_EXISTS',
-          message: 'Un bénéficiaire identique avec ce canal et ce numéro de compte existe déjà.',
+          message: 'A beneficiary with this channel and account number already exists.',
           details: null,
         });
       }
@@ -107,7 +107,7 @@ export class BeneficiariesService {
       if (isPgErrorCode(error, '23505')) {
         throw new ConflictException({
           code: 'BENEFICIARY_ALREADY_EXISTS',
-          message: 'Un bénéficiaire identique avec ce canal et ce numéro de compte existe déjà.',
+          message: 'A beneficiary with this channel and account number already exists.',
           details: null,
         });
       }
@@ -125,7 +125,7 @@ export class BeneficiariesService {
       if (isPgErrorCode(error, '23503')) {
         throw new ConflictException({
           code: 'BENEFICIARY_IN_USE',
-          message: 'Impossible de supprimer ce bénéficiaire car des transactions y sont rattachées.',
+          message: 'This beneficiary cannot be deleted because transactions are linked to it.',
           details: null,
         });
       }

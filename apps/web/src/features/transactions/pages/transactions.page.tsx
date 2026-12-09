@@ -26,7 +26,7 @@ import { formatAmount, formatDate } from '../../../shared/utils/format';
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
-/** Doit rester aligné sur la bascule `@media (min-width: 1200px)` de la feuille de style. */
+/** Keep in sync with the stylesheet's `@media (min-width: 1200px)` breakpoint. */
 const TABLE_BREAKPOINT = '(min-width: 1200px)';
 
 function TypeDirectionIcon({ type }: { type: TransactionType }) {
@@ -62,7 +62,7 @@ export function TransactionsPage() {
   const data = transactions.data;
   const hasFilters = Boolean(q.trim() || status || type);
 
-  // La liste est l'écran racine : son titre est celui de l'application, sans préfixe redondant.
+  // This is the root screen, so keep the app title without a redundant page prefix.
   useDocumentTitle();
   useEffect(() => setSearchValue(q), [q]);
 
@@ -70,7 +70,7 @@ export function TransactionsPage() {
     const timer = window.setTimeout(() => {
       const normalized = searchValue.trim();
       if (normalized === q) return;
-      // `replace` : sans lui, chaque frappe empile une entrée et rend le bouton Précédent inutilisable.
+      // `replace` prevents each keystroke from adding a browser history entry.
       setSearchParams((current) => {
         const next = new URLSearchParams(current);
         if (normalized) next.set('q', normalized);
@@ -108,17 +108,16 @@ export function TransactionsPage() {
 
   const totalPages = Math.max(data?.meta.totalPages ?? 1, 1);
   const total = data?.meta.total ?? 0;
-  // Une page au-delà de la dernière renvoie une liste vide : ce n'est ni un registre vide,
-  // ni une recherche sans résultat, et l'état vide générique mentirait.
+  // An out-of-range page is different from an empty ledger or a search with no matches.
   const beyondLastPage = Boolean(data) && data!.data.length === 0 && total > 0;
 
   const emptyTitle = q.trim()
-    ? `Aucun résultat pour « ${q.trim()} »`
+    ? `No results for “${q.trim()}”`
     : status
-      ? `Aucune transaction « ${statusLabels[status]} »`
+      ? `No ${statusLabels[status].toLowerCase()} transactions`
       : type
-        ? `Aucune transaction de type « ${typeLabels[type]} »`
-        : 'Aucune transaction';
+        ? `No ${typeLabels[type].toLowerCase()} transactions`
+        : 'No transactions yet';
 
   const rows = data?.data ?? [];
   const currentPage = data?.meta.page ?? page;
@@ -129,12 +128,12 @@ export function TransactionsPage() {
     <div className="page-stack page-stack--list">
       <header className="page-heading">
         <div className="page-heading__copy">
-          <div className="eyebrow">CONSOLE OPÉRATIONS</div>
-          <h1>File de validation</h1>
-          <p>{total} opération{total === 1 ? '' : 's'} au registre des transactions.</p>
+          <div className="eyebrow">OPERATIONS CONSOLE</div>
+          <h1>Transaction queue</h1>
+          <p>{total} transaction{total === 1 ? '' : 's'} in the ledger.</p>
         </div>
         <Link className="button button--primary new-transaction" to="/transactions/new">
-          <PlusIcon size={16} /> Nouvelle opération
+          <PlusIcon size={16} /> New transaction
         </Link>
       </header>
 
@@ -142,9 +141,9 @@ export function TransactionsPage() {
         <div className="panel__heading">
           <div>
             <h2 id="transactions-heading">Transactions</h2>
-            <p>Recherchez, filtrez, puis ouvrez une opération pour l’approuver ou la rejeter.</p>
+            <p>Search and filter transactions, then open one to approve or reject it.</p>
           </div>
-          {data && <span className="count-pill">{total} résultat{total === 1 ? '' : 's'}</span>}
+          {data && <span className="count-pill">{total} result{total === 1 ? '' : 's'}</span>}
         </div>
 
         <div className="toolbar">
@@ -152,24 +151,24 @@ export function TransactionsPage() {
             <span className="search-field__icon" aria-hidden="true">
               <SearchIcon size={17} />
             </span>
-            <label className="sr-only" htmlFor="transaction-search">Rechercher une transaction</label>
+            <label className="sr-only" htmlFor="transaction-search">Search transactions</label>
             <input
               id="transaction-search"
               value={searchValue}
               onChange={(event) => setSearchValue(event.target.value)}
               maxLength={100}
-              placeholder="Référence, contrepartie…"
+              placeholder="Reference, counterparty…"
               type="search"
             />
             {searchValue && (
-              <button className="search-field__clear" type="button" aria-label="Effacer la recherche" onClick={() => setSearchValue('')}>
+              <button className="search-field__clear" type="button" aria-label="Clear search" onClick={() => setSearchValue('')}>
                 <CloseIcon size={16} />
               </button>
             )}
           </div>
           <SelectField
             id="transaction-status"
-            label="Filtrer par statut"
+            label="Filter by status"
             labelClassName="sr-only"
             className="select-field--toolbar"
             value={status}
@@ -178,7 +177,7 @@ export function TransactionsPage() {
           />
           <SelectField
             id="transaction-type"
-            label="Filtrer par type"
+            label="Filter by type"
             labelClassName="sr-only"
             className="select-field--toolbar"
             value={type}
@@ -191,14 +190,14 @@ export function TransactionsPage() {
 
         {transactions.isError && (
           <ErrorPanel
-            message={transactions.error instanceof ApiError ? transactions.error.message : 'Une erreur inattendue est survenue.'}
+            message={transactions.error instanceof ApiError ? transactions.error.message : 'An unexpected error occurred.'}
             onRetry={() => void transactions.refetch()}
           />
         )}
 
         {transactions.isFetching && transactions.isPlaceholderData && (
           <div className="updating-indicator" role="status" aria-live="polite">
-            <span className="spinner" aria-hidden="true" /> Mise à jour de la liste…
+            <span className="spinner" aria-hidden="true" /> Updating the list…
           </div>
         )}
 
@@ -206,18 +205,18 @@ export function TransactionsPage() {
           <div className={`table-wrap${transactions.isPlaceholderData ? ' table-wrap--updating' : ''}`} aria-busy={transactions.isFetching}>
             <table className="transaction-table">
               <caption className="sr-only">
-                Transactions, page {page} sur {totalPages}, triées de la plus récente à la plus ancienne.
+                Transactions, page {page} of {totalPages}, sorted from newest to oldest.
               </caption>
               <thead>
                 <tr>
-                  <th className="col-row-number" scope="col"><span aria-hidden="true">#</span><span className="sr-only">Numéro</span></th>
-                  <th scope="col">Référence</th>
+                  <th className="col-row-number" scope="col"><span aria-hidden="true">#</span><span className="sr-only">Number</span></th>
+                  <th scope="col">Reference</th>
                   <th scope="col">Date</th>
                   <th scope="col">Type</th>
-                  <th scope="col">Contrepartie</th>
-                  <th className="align-right" scope="col">Montant</th>
-                  <th scope="col">Statut</th>
-                  <th scope="col"><span className="sr-only">Détail</span></th>
+                  <th scope="col">Counterparty</th>
+                  <th className="align-right" scope="col">Amount</th>
+                  <th scope="col">Status</th>
+                  <th scope="col"><span className="sr-only">Details</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -232,7 +231,7 @@ export function TransactionsPage() {
                       <td className="counterparty-cell">{transaction.counterparty}</td>
                       <td className="align-right amount-cell">{formatAmount(transaction.amount, transaction.currency)}</td>
                       <td><TransactionStatusBadge status={transaction.status} /></td>
-                      <td><Link className="row-action" state={{ backgroundLocation: location }} aria-label={`Voir le détail de ${transaction.reference}`} to={`/transactions/${transaction.id}`}>Voir <ArrowUpRightIcon size={14} /></Link></td>
+                      <td><Link className="row-action" state={{ backgroundLocation: location }} aria-label={`View details for ${transaction.reference}`} to={`/transactions/${transaction.id}`}>View <ArrowUpRightIcon size={14} /></Link></td>
                     </tr>
                   );
                 })}
@@ -280,30 +279,30 @@ export function TransactionsPage() {
             <span className="empty-state__icon" aria-hidden="true">
               <EmptyBoxIcon size={24} />
             </span>
-            <h2>{beyondLastPage ? 'Cette page n’existe plus' : emptyTitle}</h2>
+            <h2>{beyondLastPage ? 'This page is no longer available' : emptyTitle}</h2>
             <p>
               {beyondLastPage
-                ? `Le registre ne compte que ${totalPages} page${totalPages === 1 ? '' : 's'} pour cette sélection.`
+                ? `There ${totalPages === 1 ? 'is' : 'are'} only ${totalPages} page${totalPages === 1 ? '' : 's'} for these results.`
                 : hasFilters
-                  ? 'Essayez une autre recherche ou modifiez les filtres.'
-                  : 'Les opérations enregistrées apparaîtront ici.'}
+                  ? 'Try another search or adjust the filters.'
+                  : 'Recorded transactions will appear here.'}
             </p>
             {beyondLastPage
-              ? <button className="button button--primary" type="button" onClick={() => changePage(totalPages)}>Aller à la page {totalPages}</button>
+              ? <button className="button button--primary" type="button" onClick={() => changePage(totalPages)}>Go to page {totalPages}</button>
               : hasFilters
-                ? <button className="button button--secondary" type="button" onClick={resetFilters}>Réinitialiser les filtres</button>
-                : <Link className="button button--primary" to="/transactions/new">Nouvelle transaction</Link>}
+                ? <button className="button button--secondary" type="button" onClick={resetFilters}>Reset filters</button>
+                : <Link className="button button--primary" to="/transactions/new">Create your first transaction</Link>}
           </div>
         )}
 
         {!transactions.isError && data && (
-          <nav className="pagination" aria-label="Pagination des transactions">
+          <nav className="pagination" aria-label="Transaction pagination">
             <button className="button button--secondary pagination__button" type="button" onClick={() => changePage(page - 1)} disabled={page <= 1}>
-              Précédent
+              Previous
             </button>
-            <span aria-live="polite">Page <strong>{page}</strong> sur <strong>{totalPages}</strong>, {total} résultat{total === 1 ? '' : 's'}</span>
+            <span aria-live="polite">Page <strong>{page}</strong> of <strong>{totalPages}</strong>, {total} result{total === 1 ? '' : 's'}</span>
             <button className="button button--secondary pagination__button" type="button" onClick={() => changePage(page + 1)} disabled={page >= totalPages}>
-              Suivant
+              Next
             </button>
           </nav>
         )}

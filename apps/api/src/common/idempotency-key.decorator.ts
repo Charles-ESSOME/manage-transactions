@@ -16,10 +16,10 @@ export const IdempotencyKey = createParamDecorator(
     if (key.length < 1 || key.length > MAX_IDEMPOTENCY_KEY_LENGTH) {
       throw new BadRequestException({
         code: 'VALIDATION_ERROR',
-        message: 'La requête est invalide.',
+        message: 'The request is invalid.',
         details: [{
           field: 'Idempotency-Key',
-          message: `L'en-tête Idempotency-Key doit contenir entre 1 et ${MAX_IDEMPOTENCY_KEY_LENGTH} caractères.`,
+          message: `Idempotency-Key must contain between 1 and ${MAX_IDEMPOTENCY_KEY_LENGTH} characters.`,
         }],
       });
     }

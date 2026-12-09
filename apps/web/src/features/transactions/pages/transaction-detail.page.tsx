@@ -120,7 +120,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
               type="button"
               disabled={isProcessing}
               onClick={closeModal}
-              aria-label={decisionMode !== null ? 'Retour au détail' : 'Fermer le détail'}
+              aria-label={decisionMode !== null ? 'Back to details' : 'Close details'}
             >
               <CloseIcon size={18} />
             </button>
@@ -147,7 +147,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
   function handleDecisionError(error: unknown): void {
     if (error instanceof ApiError && error.status === 409 && error.code === 'INVALID_STATUS_TRANSITION') {
       setDecisionMode(null);
-      notify('Cette transaction a déjà été traitée.', 'error');
+      notify('This transaction has already been processed.', 'error');
     }
   }
 
@@ -165,7 +165,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
     if (isProcessing || transaction?.status !== 'PENDING') return;
     const result = rejectionReasonSchema.safeParse(reason);
     if (!result.success) {
-      setReasonError(result.error.issues[0]?.message ?? 'Saisissez un motif valide.');
+      setReasonError(result.error.issues[0]?.message ?? 'Enter a valid reason.');
       reasonInputRef.current?.focus();
       return;
     }
@@ -187,8 +187,8 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
         </div>
       </div>,
       <div className="detail-modal__heading-copy">
-        <div className="eyebrow">DÉTAIL DE L’OPÉRATION</div>
-        <h1 id="detail-title">Chargement…</h1>
+        <div className="eyebrow">TRANSACTION DETAILS</div>
+        <h1 id="detail-title">Loading…</h1>
       </div>,
     );
   }
@@ -198,14 +198,14 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
       <div className="page-stack">
         <section className="empty-state panel">
           <span className="empty-state__icon" aria-hidden="true"><EmptyBoxIcon size={24} /></span>
-          <h1 id={asModal ? undefined : 'detail-title'}>Transaction introuvable</h1>
-          <p>Cette transaction n’existe pas ou n’est plus disponible.</p>
-          <Link className="button button--primary" to="/transactions">Retour aux transactions</Link>
+          <h1 id={asModal ? undefined : 'detail-title'}>Transaction not found</h1>
+          <p>This transaction does not exist or is no longer available.</p>
+          <Link className="button button--primary" to="/transactions">Back to transactions</Link>
         </section>
       </div>,
       <div className="detail-modal__heading-copy">
-        <div className="eyebrow">DÉTAIL DE L’OPÉRATION</div>
-        <h1 id="detail-title">Transaction introuvable</h1>
+        <div className="eyebrow">TRANSACTION DETAILS</div>
+        <h1 id="detail-title">Transaction not found</h1>
       </div>,
     );
   }
@@ -215,14 +215,14 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
       <div className="page-stack">
         {!asModal && (
           <Link className="back-link" to="/transactions">
-            <ArrowLeftIcon size={15} /> Retour aux transactions
+            <ArrowLeftIcon size={15} /> Back to transactions
           </Link>
         )}
         <ErrorPanel message={errorMessage(transactionQuery.error)} onRetry={() => void transactionQuery.refetch()} />
       </div>,
       <div className="detail-modal__heading-copy">
-        <div className="eyebrow">DÉTAIL DE L’OPÉRATION</div>
-        <h1 id="detail-title">Erreur de chargement</h1>
+        <div className="eyebrow">TRANSACTION DETAILS</div>
+        <h1 id="detail-title">Unable to load transaction</h1>
       </div>,
     );
   }
@@ -242,9 +242,9 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
   const headerContent = (
     <div className="detail-heading">
       <div>
-        <div className="eyebrow">DÉTAIL DE L’OPÉRATION</div>
+        <div className="eyebrow">TRANSACTION DETAILS</div>
         <h1 id="detail-title">{transaction.reference}</h1>
-        <p>Créée le {formatDate(transaction.createdAt)}</p>
+        <p>Created {formatDate(transaction.createdAt)}</p>
       </div>
       <div className="detail-heading__status">
         <TransactionStatusBadge status={transaction.status} />
@@ -259,20 +259,20 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
         {decisionMode === null ? (
           <>
             <div>
-              <h2 id="decision-heading">Décision</h2>
-              <p>{canDecide ? 'Cette transaction attend votre validation.' : 'Cette transaction a été traitée.'}</p>
+              <h2 id="decision-heading">Decision</h2>
+              <p>{canDecide ? 'This transaction is awaiting your review.' : 'This transaction has been processed.'}</p>
             </div>
             {canDecide ? (
               <div className="decision-actions">
                 <button className="button button--secondary button--danger" type="button" disabled={isProcessing} onClick={openReject}>
-                  Rejeter
+                  Reject
                 </button>
                 <button className="button button--primary" type="button" disabled={isProcessing} onClick={openApprove}>
-                  Approuver
+                  Approve
                 </button>
               </div>
             ) : (
-              <span className="terminal-note">Aucune autre décision n’est possible.</span>
+              <span className="terminal-note">No further decisions are allowed.</span>
             )}
           </>
         ) : (
@@ -286,16 +286,16 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
               </span>
               <div>
                 <h2 id="decision-confirmation-title">
-                  {decisionMode === 'approve' ? 'Confirmer l’approbation' : 'Confirmer le rejet'}
+                  {decisionMode === 'approve' ? 'Approve this transaction?' : 'Reject this transaction?'}
                 </h2>
-                <p>{decisionMode === 'approve' ? 'Cette décision ne pourra pas être annulée.' : 'Le motif sera conservé dans l’historique.'}</p>
+                <p>{decisionMode === 'approve' ? 'This decision cannot be reversed.' : 'The reason will be saved in the history.'}</p>
               </div>
               <button
                 className="decision-confirmation__close"
                 type="button"
                 disabled={isProcessing}
                 onClick={() => setDecisionMode(null)}
-                aria-label="Retour au détail"
+                aria-label="Back to details"
               >
                 <CloseIcon size={15} />
               </button>
@@ -309,7 +309,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
               </div>
             ) : (
               <div className="field">
-                <label htmlFor="reject-reason">Motif <span aria-hidden="true">*</span></label>
+                <label htmlFor="reject-reason">Reason <span aria-hidden="true">*</span></label>
                 <textarea
                   id="reject-reason"
                   ref={reasonInputRef}
@@ -322,12 +322,12 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
                   }}
                   aria-invalid={Boolean(reasonError)}
                   aria-describedby={reasonError ? 'reason-error' : 'reason-help'}
-                  placeholder="Indiquez la raison du rejet…"
+                  placeholder="Enter a reason for rejection…"
                 />
                 {reasonError ? (
                   <span className="field-error" id="reason-error">{reasonError}</span>
                 ) : (
-                  <span className="field-hint" id="reason-help">{reason.trim().length}/255 caractères (minimum 3).</span>
+                  <span className="field-hint" id="reason-help">{reason.trim().length}/255 characters (minimum 3).</span>
                 )}
               </div>
             )}
@@ -337,7 +337,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
 
             <div className="decision-confirmation__actions">
               <button className="button button--secondary" type="button" disabled={isProcessing} onClick={() => setDecisionMode(null)}>
-                Annuler
+                Cancel
               </button>
               <button
                 className={`button ${decisionMode === 'approve' ? 'button--primary' : 'button--danger-solid'}`}
@@ -345,7 +345,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
                 ref={decisionMode === 'approve' ? approveConfirmRef : undefined}
                 disabled={isProcessing || !canDecide}
               >
-                {isProcessing ? 'Traitement…' : decisionMode === 'approve' ? 'Confirmer l’approbation' : 'Confirmer le rejet'}
+                {isProcessing ? 'Processing…' : decisionMode === 'approve' ? 'Confirm approval' : 'Confirm rejection'}
               </button>
             </div>
           </form>
@@ -359,7 +359,7 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
       {!asModal && (
         <>
           <Link className="back-link" to="/transactions">
-            <ArrowLeftIcon size={15} /> Retour aux transactions
+            <ArrowLeftIcon size={15} /> Back to transactions
           </Link>
           <header>{headerContent}</header>
         </>
@@ -369,34 +369,34 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
         <section className="panel detail-main" aria-labelledby="overview-heading">
           <div className="panel__heading">
             <div>
-              <h2 id="overview-heading">Vue d’ensemble</h2>
-              <p>Informations enregistrées pour cette opération.</p>
+              <h2 id="overview-heading">Overview</h2>
+              <p>Information recorded for this transaction.</p>
             </div>
           </div>
           <div className="amount-hero">
-            <span>Montant de la transaction</span>
+            <span>Transaction amount</span>
             <strong>{formatAmount(transaction.amount, transaction.currency)}</strong>
             <small>{transaction.currency}</small>
           </div>
           <dl className="detail-grid">
-            <div><dt>Contrepartie</dt><dd>{transaction.counterparty}</dd></div>
-            <div><dt>Type d’opération</dt><dd>{typeLabels[transaction.type]}</dd></div>
+            <div><dt>Counterparty</dt><dd>{transaction.counterparty}</dd></div>
+            <div><dt>Transaction type</dt><dd>{typeLabels[transaction.type]}</dd></div>
             {transaction.beneficiary && (
               <div className="detail-grid__wide">
-                <dt>Bénéficiaire enregistré</dt>
+                <dt>Saved beneficiary</dt>
                 <dd>
                   {channelLabels[transaction.beneficiary.channel]} · {transaction.beneficiary.accountNumber}
                   {transaction.beneficiary.provider ? ` · ${transaction.beneficiary.provider}` : ''}
                 </dd>
               </div>
             )}
-            <div><dt>Statut</dt><dd>{statusLabels[transaction.status]}</dd></div>
-            <div><dt>Date de création</dt><dd>{formatDate(transaction.createdAt)}</dd></div>
-            <div><dt>Dernière mise à jour</dt><dd>{formatDate(transaction.updatedAt)}</dd></div>
-            <div><dt>Décidée le</dt><dd>{transaction.decidedAt ? formatDate(transaction.decidedAt) : '—'}</dd></div>
-            <div className="detail-grid__wide"><dt>Description</dt><dd>{transaction.description || 'Aucune description'}</dd></div>
+            <div><dt>Status</dt><dd>{statusLabels[transaction.status]}</dd></div>
+            <div><dt>Created</dt><dd>{formatDate(transaction.createdAt)}</dd></div>
+            <div><dt>Last updated</dt><dd>{formatDate(transaction.updatedAt)}</dd></div>
+            <div><dt>Decision date</dt><dd>{transaction.decidedAt ? formatDate(transaction.decidedAt) : '—'}</dd></div>
+            <div className="detail-grid__wide"><dt>Description</dt><dd>{transaction.description || 'No description'}</dd></div>
             {transaction.rejectionReason && (
-              <div className="detail-grid__wide"><dt>Motif du rejet</dt><dd>{transaction.rejectionReason}</dd></div>
+              <div className="detail-grid__wide"><dt>Rejection reason</dt><dd>{transaction.rejectionReason}</dd></div>
             )}
           </dl>
         </section>
@@ -404,8 +404,8 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
         <section className="panel history-panel" aria-labelledby="history-heading">
           <div className="panel__heading">
             <div>
-              <h2 id="history-heading">Historique</h2>
-              <p>Suivi des changements de statut.</p>
+              <h2 id="history-heading">History</h2>
+              <p>Track status changes.</p>
             </div>
           </div>
           {transaction.history && transaction.history.length > 0 ? (
@@ -420,16 +420,16 @@ export function TransactionDetailPage({ asModal = false }: { asModal?: boolean }
                         : <span className="timeline__dot" />}
                   </span>
                   <div className="timeline__content">
-                    <strong>{item.fromStatus ? statusLabels[item.fromStatus] : 'Créée'} → {statusLabels[item.toStatus]}</strong>
+                    <strong>{item.fromStatus ? statusLabels[item.fromStatus] : 'Created'} → {statusLabels[item.toStatus]}</strong>
                     <time dateTime={item.createdAt}>{formatDate(item.createdAt)}</time>
-                    {item.reason && <p>Motif : {item.reason}</p>}
+                    {item.reason && <p>Reason: {item.reason}</p>}
                   </div>
-                  {index === 0 && <span className="timeline__origin">ORIGINE</span>}
+                  {index === 0 && <span className="timeline__origin">ORIGIN</span>}
                 </li>
               ))}
             </ol>
           ) : (
-            <p className="muted-copy">Aucun événement dans l’historique.</p>
+            <p className="muted-copy">No history events.</p>
           )}
         </section>
       </div>

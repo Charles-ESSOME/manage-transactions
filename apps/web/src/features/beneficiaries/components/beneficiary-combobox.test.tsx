@@ -32,7 +32,7 @@ function pageOf(data: Beneficiary[]): BeneficiaryPage {
 }
 
 describe('BeneficiaryCombobox', () => {
-  it('permet de sélectionner un bénéficiaire existant depuis la liste', async () => {
+  it('selects an existing beneficiary from the list', async () => {
     getBeneficiaries.mockResolvedValue(pageOf([sampleBeneficiary]));
     const onChangeText = vi.fn();
     const onSelectBeneficiary = vi.fn();
@@ -57,7 +57,7 @@ describe('BeneficiaryCombobox', () => {
     expect(onChangeText).toHaveBeenCalledWith('Awa Ndiaye');
   });
 
-  it('permet de créer et valider un nouveau bénéficiaire directement dans le champ', async () => {
+  it('creates and saves a new beneficiary directly in the field', async () => {
     const created: Beneficiary = {
       ...sampleBeneficiary,
       id: '22222222-2222-4222-8222-222222222222',
@@ -84,17 +84,17 @@ describe('BeneficiaryCombobox', () => {
 
     fireEvent.focus(screen.getByRole('combobox'));
     const createTrigger = await screen.findByRole('button', {
-      name: /Créer « Boutique Akwa » comme nouveau bénéficiaire/i,
+      name: /Create “Boutique Akwa” as a new beneficiary/i,
     });
     fireEvent.click(createTrigger);
 
-    fireEvent.change(screen.getByLabelText(/Numéro Mobile Money/i), {
+    fireEvent.change(screen.getByLabelText(/Mobile money number/i), {
       target: { value: '+237 6 99 00 11 22' },
     });
-    fireEvent.change(screen.getByLabelText(/Opérateur/i), {
+    fireEvent.change(screen.getByLabelText(/Provider/i), {
       target: { value: 'Orange Money' },
     });
-    fireEvent.click(screen.getByRole('button', { name: /Valider le bénéficiaire/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Save beneficiary/i }));
 
     await waitFor(() => {
       expect(createBeneficiary).toHaveBeenCalledWith(expect.objectContaining({

@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * Permet de ne monter qu'un seul rendu de la liste au lieu d'en garder deux dans le DOM,
- * dont un masqué en CSS. `useSyncExternalStore` évite tout état dupliqué côté React.
+ * Mount only one list layout instead of keeping both layouts in the DOM.
+ * `useSyncExternalStore` avoids duplicating the media query state in React.
  */
 export function useMediaQuery(query: string): boolean {
   return useSyncExternalStore(

@@ -24,7 +24,7 @@ export class BeneficiariesController {
   constructor(private readonly service: BeneficiariesService) {}
 
   @Post()
-  @ApiOperation({ summary: 'Créer un bénéficiaire.' })
+  @ApiOperation({ summary: 'Create a beneficiary.' })
   @ApiCreatedResponse({ type: BeneficiaryResponseDto })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'BENEFICIARY_ALREADY_EXISTS' })
   async create(
@@ -37,7 +37,7 @@ export class BeneficiariesController {
   }
 
   @Get()
-  @ApiOperation({ summary: 'Lister les bénéficiaires avec pagination, recherche et filtre par canal.' })
+  @ApiOperation({ summary: 'List beneficiaries with pagination, search, and channel filtering.' })
   @ApiOkResponse({ type: BeneficiaryPageDto })
   async list(@Query() query: ListBeneficiariesDto): Promise<BeneficiaryPageDto> {
     const { data, meta } = await this.service.list(query);
@@ -48,7 +48,7 @@ export class BeneficiariesController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Détail d’un bénéficiaire.' })
+  @ApiOperation({ summary: 'Get a beneficiary and its transaction count.' })
   @ApiOkResponse({ type: BeneficiaryResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND' })
   async findOne(@Param('id', ParseUUIDPipe) id: string): Promise<BeneficiaryResponseDto> {
@@ -57,7 +57,7 @@ export class BeneficiariesController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Mettre à jour un bénéficiaire.' })
+  @ApiOperation({ summary: 'Update a beneficiary.' })
   @ApiOkResponse({ type: BeneficiaryResponseDto })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND' })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'BENEFICIARY_ALREADY_EXISTS' })
@@ -71,8 +71,8 @@ export class BeneficiariesController {
 
   @Delete(':id')
   @HttpCode(HttpStatus.NO_CONTENT)
-  @ApiOperation({ summary: 'Supprimer un bénéficiaire s’il n’a aucune transaction rattachée.' })
-  @ApiNoContentResponse({ description: 'Bénéficiaire supprimé.' })
+  @ApiOperation({ summary: 'Delete a beneficiary when no transactions are linked to it.' })
+  @ApiNoContentResponse({ description: 'Beneficiary deleted.' })
   @ApiNotFoundResponse({ type: ApiErrorDto, description: 'NOT_FOUND' })
   @ApiConflictResponse({ type: ApiErrorDto, description: 'BENEFICIARY_IN_USE' })
   async remove(@Param('id', ParseUUIDPipe) id: string): Promise<void> {
